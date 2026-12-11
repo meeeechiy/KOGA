@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application", "Application\Application.csproj", "{3050448A-84D1-4A34-A12B-B32605A5A3CA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Domain", "Domain\Domain.csproj", "{58C18431-E2C1-4988-99B6-89BD886DC395}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure", "Infrastructure\Infrastructure.csproj", "{387FA557-F8A7-4A4B-8F50-D2036BC86405}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UI", "UI\UI.csproj", "{F88F514B-1353-4815-98A0-FD78472833DE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3050448A-84D1-4A34-A12B-B32605A5A3CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3050448A-84D1-4A34-A12B-B32605A5A3CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3050448A-84D1-4A34-A12B-B32605A5A3CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3050448A-84D1-4A34-A12B-B32605A5A3CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{58C18431-E2C1-4988-99B6-89BD886DC395}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{58C18431-E2C1-4988-99B6-89BD886DC395}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{58C18431-E2C1-4988-99B6-89BD886DC395}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{58C18431-E2C1-4988-99B6-89BD886DC395}.Release|Any CPU.Build.0 = Release|Any CPU
+		{387FA557-F8A7-4A4B-8F50-D2036BC86405}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{387FA557-F8A7-4A4B-8F50-D2036BC86405}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{387FA557-F8A7-4A4B-8F50-D2036BC86405}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{387FA557-F8A7-4A4B-8F50-D2036BC86405}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F88F514B-1353-4815-98A0-FD78472833DE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F88F514B-1353-4815-98A0-FD78472833DE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F88F514B-1353-4815-98A0-FD78472833DE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F88F514B-1353-4815-98A0-FD78472833DE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
