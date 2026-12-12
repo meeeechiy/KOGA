@@ -42,7 +42,9 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
             .IsRequired(false);
         builder.Property(e => e.GroupLink)
             .HasColumnName("grp")
-            .HasConversion(link => link.Value, value => GroupLink.Create(value).Value)
-            .IsRequired();
+            .HasConversion(
+                link => link == null ? null : link.Value,
+                value => string.IsNullOrWhiteSpace(value) ? null : GroupLink.Create(value).Value)
+            .IsRequired(false);
     }
 }

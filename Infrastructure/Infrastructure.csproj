@@ -12,14 +12,18 @@
     </ItemGroup>
 
     <ItemGroup>
+      <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
       <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
         <PrivateAssets>all</PrivateAssets>
         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       </PackageReference>
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
       <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
       <PackageReference Include="Npgsql" Version="11.0.0" />
       <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
       <PackageReference Include="Telegram.Bot" Version="22.10.5.2-dev.2" />
+      <PackageReference Include="xunit" Version="2.9.3" />
     </ItemGroup>
 
 </Project>

@@ -13,11 +13,14 @@ public class Event
     public Category Category { get; private set; }
     public PeopleCount PeopleCount { get; private set; }
     public EventDate? Date { get; private set; }
-    public GroupLink GroupLink { get; private set; }
+    public GroupLink? GroupLink { get; private set; }
     public string? PhotoFileId { get; private set; }
+    private Event()
+    {
+    }
 
     private Event(long id, long ownerId, EventTitle title, EventDescription description, Category category,
-        PeopleCount peopleCount, EventDate? date, GroupLink groupLink, string? photoFileId)
+        PeopleCount peopleCount, EventDate? date, GroupLink? groupLink, string? photoFileId)
     {
         Id = id;
         OwnerId = ownerId;
@@ -33,7 +36,7 @@ public class Event
     public static Result<Event> Create(long ownerId, EventTitle title, EventDescription description, Category category,
         PeopleCount peopleCount, EventDate? eventDate, GroupLink groupLink, string? photoFileId)
     {
-        var validation = ValidateParams(ownerId, title, description, category, peopleCount, groupLink);
+        var validation = ValidateParams(ownerId, title, description, category, peopleCount);
         if (validation.IsFailure)
         {
             return Result<Event>.Fail(validation.Error!);
@@ -48,14 +51,14 @@ public class Event
     }
 
     public static Result<Event> Restore(long id, long ownerId, EventTitle title, EventDescription description,
-        Category category, PeopleCount peopleCount, EventDate? eventDate, GroupLink groupLink, string? photoFileId)
+        Category category, PeopleCount peopleCount, EventDate? eventDate, GroupLink? groupLink, string? photoFileId)
     {
         if (id < 1)
         {
             return Result<Event>.Fail(EventErrors.InvalidId);
         }
 
-        var validation = ValidateParams(ownerId, title, description, category, peopleCount, groupLink);
+        var validation = ValidateParams(ownerId, title, description, category, peopleCount);
 
         if (validation.IsFailure)
         {
@@ -67,7 +70,7 @@ public class Event
     }
 
     private static Result ValidateParams(long ownerId, EventTitle? title, EventDescription? description,
-        Category? category, PeopleCount? peopleCount, GroupLink? groupLink)
+        Category? category, PeopleCount? peopleCount)
     {
         if (ownerId < 1)
         {
@@ -92,11 +95,6 @@ public class Event
         if (peopleCount is null)
         {
             return Result.Fail(EventErrors.InvalidPeopleCount);
-        }
-
-        if (groupLink is null)
-        {
-            return Result.Fail(EventErrors.GroupLinkRequired);
         }
 
         return Result.Ok();
@@ -124,7 +122,7 @@ public class Event
 
     public void ChangeGroupLink(GroupLink groupLink)
     {
-        GroupLink = groupLink ?? throw new ArgumentNullException(nameof(groupLink));
+        GroupLink = groupLink;
     }
 
     public void ChangePhotoFileId(string? photoFileId)

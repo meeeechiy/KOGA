@@ -16,6 +16,9 @@ public class BotUser
         ChatId = chatId;
         NotifyEnabled = notifyEnabled;
     }
+    private BotUser()
+    {
+    }
     public void MarkNotified(DateOnly date)
     {
         LastNotifiedDate = date;

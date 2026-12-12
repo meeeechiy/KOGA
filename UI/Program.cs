@@ -2,6 +2,7 @@
 using Application;
 using Application.Repositories;
 using Infrastructure;
+using Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -30,10 +31,10 @@ builder.Services.Configure<BotOptions>(o => { o.Token = token; });
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddDbContext<KogaDbContext>(options => { options.UseNpgsql(connectionString); });
 builder.Services.AddSingleton<IDatabaseInitializer, PostgresDatabaseInitializer>();
-builder.Services.AddHostedService<DailyNotificationService>();
 builder.Services.AddSingleton<IStateStore, InMemoryStateStore>();
-builder.Services.AddScoped<IEventRepository, PostgresEventRepository>();
-builder.Services.AddScoped<IInteractionRepository, PostgresInteractionRepository>();
+builder.Services.AddScoped<IEventRepository, EventRepository>();
+builder.Services.AddScoped<IInteractionRepository, InteractionRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
     var opts = sp.GetRequiredService<IOptions<BotOptions>>().Value;
@@ -57,7 +58,6 @@ builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 });
 builder.Services.AddSingleton<IBotPort, TelegramBotPort>();
 builder.Services.AddHostedService<TelegramBotHostedService>();
-builder.Services.AddScoped<IUserRepository, PostgresUserRepository>();
 builder.Services.AddHostedService<DailyNotificationService>();
 
 // Application
