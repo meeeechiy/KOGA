@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure", "Infrastru
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UI", "UI\UI.csproj", "{F88F514B-1353-4815-98A0-FD78472833DE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure.Tests", "Tests\Infrastructure.Tests\Infrastructure.Tests.csproj", "{D8928868-42C0-4378-87C7-41DF98CDBB42}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{F88F514B-1353-4815-98A0-FD78472833DE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F88F514B-1353-4815-98A0-FD78472833DE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F88F514B-1353-4815-98A0-FD78472833DE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D8928868-42C0-4378-87C7-41DF98CDBB42}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D8928868-42C0-4378-87C7-41DF98CDBB42}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D8928868-42C0-4378-87C7-41DF98CDBB42}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D8928868-42C0-4378-87C7-41DF98CDBB42}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -28,18 +28,19 @@ var builder = Host.CreateApplicationBuilder(args);
 
 // Явное управление зависимостями по слоям
 builder.Services.Configure<BotOptions>(o => { o.Token = token; });
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection("Notifications"));
 
 // Infrastructure
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<IDatabaseInitializer, PostgresDatabaseInitializer>();
 builder.Services.AddSingleton<IStateStore, InMemoryStateStore>();
-builder.Services.AddScoped<IEventRepository, PostgresEventRepository>();
+builder.Services.AddSingleton<IEventRepository, PostgresEventRepository>();
 builder.Services.AddScoped<IInteractionRepository, PostgresInteractionRepository>();
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
     var opts = sp.GetRequiredService<IOptions<BotOptions>>().Value;
     var handler = new SocketsHttpHandler();
-    handler.UseProxy = false;
+    //handler.UseProxy = false;
     handler.ConnectCallback = async (ctx, ct) =>
     {
         var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
@@ -58,7 +59,7 @@ builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 });
 builder.Services.AddSingleton<IBotPort, TelegramBotPort>();
 builder.Services.AddHostedService<TelegramBotHostedService>();
-builder.Services.AddScoped<IUserRepository, PostgresUserRepository>();
+builder.Services.AddSingleton<IUserRepository, PostgresUserRepository>();
 builder.Services.AddHostedService<DailyNotificationService>();
 
 // Application

@@ -15,8 +15,17 @@ public class BotOptions
 
 public class TelegramBotPort(ITelegramBotClient client, ILogger<TelegramBotPort> logger) : IBotPort
 {
-    public Task SendTextAsync(long chatId, string html, BotKeyboard? kb = null, CancellationToken ct = default) =>
-        client.SendMessage(chatId, html, ParseMode.Html, replyMarkup: ToMarkup(kb), cancellationToken: ct);
+    public async Task SendTextAsync(long chatId, string html, BotKeyboard? kb = null, CancellationToken ct = default)
+    {
+        try
+        {
+            await client.SendMessage(chatId, html, ParseMode.Html, replyMarkup: ToMarkup(kb), cancellationToken: ct);
+        }
+        catch (ApiRequestException ex) when (ex.ErrorCode == 403)
+        {
+            throw new BotBlockedByUserException("User blocked the bot", ex);
+        }
+    }
 
     public Task SendPhotoAsync(long chatId, string fileId, string captionHtml, BotKeyboard? kb = null, CancellationToken ct = default) =>
         client.SendPhoto(chatId, InputFile.FromFileId(fileId), caption: captionHtml, parseMode: ParseMode.Html, replyMarkup: ToMarkup(kb), cancellationToken: ct);
