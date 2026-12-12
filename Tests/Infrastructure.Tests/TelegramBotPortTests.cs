@@ -84,7 +84,6 @@ public class TelegramBotPortTests
             .ThrowsAsync(new ApiRequestException("message is not modified", (int)HttpStatusCode.BadRequest));
 
         var port = CreatePort(client);
-
         Assert.DoesNotThrowAsync(async () =>
             await port.EditTextAsync(100, 55, "updated"));
     }
