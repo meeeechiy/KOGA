@@ -1,4 +1,5 @@
 using Application;
+using Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -8,6 +9,7 @@ using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
 
 namespace UI;
+
 public class TelegramBotHostedService(
     ITelegramBotClient client,
     IServiceScopeFactory scopes,
@@ -20,7 +22,11 @@ public class TelegramBotHostedService(
 
         while (!ct.IsCancellationRequested)
         {
-            try { await client.DeleteWebhook(dropPendingUpdates: true, cancellationToken: ct); break; }
+            try
+            {
+                await client.DeleteWebhook(dropPendingUpdates: true, cancellationToken: ct);
+                break;
+            }
             catch (Exception ex) when (ex is RequestException or HttpRequestException)
             {
                 logger.LogError(ex, "Нет связи с api.telegram.org.");
@@ -31,7 +37,11 @@ public class TelegramBotHostedService(
         logger.LogInformation("КОГА-бот запущен.");
         await client.ReceiveAsync(
             OnUpdateAsync,
-            (_, ex, _) => { logger.LogError(ex, "Polling error"); return Task.CompletedTask; },
+            (_, ex, _) =>
+            {
+                logger.LogError(ex, "Polling error");
+                return Task.CompletedTask;
+            },
             new ReceiverOptions(), ct);
     }
 

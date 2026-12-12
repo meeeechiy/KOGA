@@ -1,7 +1,9 @@
 using System.Net;
 using Application;
+using Application.Wizard;
 using Domain.Entities;
 using Domain.ValueObjects;
+using Infrastructure;
 
 namespace UI;
 
@@ -28,7 +30,7 @@ public static class EventFormatter
             $"{head}<b>{Esc(e.Title.Value)}</b>\n" +
             $"🏷 {Esc(e.Category.Name)}\n\n" +
             $"{Esc(e.Description.Value)}\n\n" +
-            $"📅 {Esc(e.Category.Emoji)}\n" +
+            $"📅 {Esc(e.Date?.ToString() ?? "Дата не указана")}\n" +
             $"👥 Количество участников: {e.PeopleCount.Value}{extra}";
     }
 
@@ -88,10 +90,10 @@ public static class KogaKeyboards
     public static BotKeyboard WizardStep(IWizardStep step, bool editing)
     {
         var rows = new List<IReadOnlyList<BotButton>>();
-        if (step.Key == WizardStepKey.Category)
+        if (step.InputKind == WizardInputKind.Choice)
         {
-            var cats = Category.All.Select((c, i) => BotButton.Cb($"{c.Emoji} {c.Name}", $"ccat:{i}")).ToList();
-            for (var i = 0; i < cats.Count; i += 2) rows.Add(cats.Skip(i).Take(2).ToList());
+            var choices = WizardStepPresenter.ChoiceButtons(step.Key);
+            for (var i = 0; i < choices.Count; i += 2) rows.Add(choices.Skip(i).Take(2).ToList());
         }
 
         if (step.IsSkippable) rows.Add([BotButton.Cb(editing ? "🗑 Очистить" : "Пропустить →", "skip")]);
@@ -99,10 +101,10 @@ public static class KogaKeyboards
         return new BotKeyboard(rows);
     }
 
-    public static BotKeyboard CategoryPicker(IReadOnlyCollection<string> chosen)
+    public static BotKeyboard CategoryPicker(IReadOnlySet<Category> chosen)
     {
         var cats = Category.All.Select((c, i) =>
-            BotButton.Cb((chosen.Contains(c.Name) ? "✅ " : "") + $"{c.Emoji} {c.Name}", $"cat:{i}")).ToList();
+            BotButton.Cb((chosen.Contains(c) ? "✅ " : "") + $"{c.Emoji} {c.Name}", $"cat:{i}")).ToList();
         var rows = new List<IReadOnlyList<BotButton>>();
         for (var i = 0; i < cats.Count; i += 2) rows.Add(cats.Skip(i).Take(2).ToList());
         rows.Add([BotButton.Cb("Показать мероприятия →", "go")]);
@@ -127,4 +129,41 @@ public static class KogaKeyboards
         rows.Add(ToHome);
         return new BotKeyboard(rows);
     }
+}
+
+public static class WizardStepPresenter
+{
+    public static string DisplayName(WizardStepKey key) => key switch
+    {
+        WizardStepKey.Title => "Название",
+        WizardStepKey.Category => "Категория",
+        WizardStepKey.Date => "Дата",
+        WizardStepKey.Photo => "Фото",
+        WizardStepKey.Description => "Описание",
+        WizardStepKey.People => "Участники",
+        WizardStepKey.Group => "Ссылка на группу",
+        _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+    };
+
+    public static string PromptHtml(WizardStepKey key) => key switch
+    {
+        WizardStepKey.Title => $"📝 Введи <b>название</b> мероприятия (до {EventTitle.MaxLength} символов).",
+        WizardStepKey.Category => "🏷 Выбери <b>категорию</b> мероприятия.",
+        WizardStepKey.Date => "📅 Введи <b>дату</b> в формате ДД.ММ.ГГГГ, например 25.12.2026.",
+        WizardStepKey.Photo => "📷 Отправь <b>фото</b> мероприятия.",
+        WizardStepKey.Description =>
+            $"💬 Напиши <b>описание</b>: что будете делать, кого ждёте (до {EventDescription.MaxLength} символов).",
+        WizardStepKey.People =>
+            $"👥 Сколько будет <b>человек</b>? Введи число от {PeopleCount.MinValue} до {PeopleCount.MaxValue}.",
+        WizardStepKey.Group => "🔗 Пришли <b>ссылку на Telegram-группу</b> (https://t.me/...).",
+        _ => throw new ArgumentOutOfRangeException(nameof(key), key, null)
+    };
+
+    public static IReadOnlyList<BotButton> ChoiceButtons(WizardStepKey key) => key switch
+    {
+        WizardStepKey.Category => Category.All
+            .Select((c, i) => BotButton.Cb($"{c.Emoji} {c.Name}", $"ccat:{i}"))
+            .ToList(),
+        _ => []
+    };
 }

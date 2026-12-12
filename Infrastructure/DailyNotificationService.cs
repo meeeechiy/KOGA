@@ -9,6 +9,11 @@ using Telegram.Bot.Exceptions;
 
 namespace Infrastructure;
 
+public interface IDatabaseInitializer
+{
+    Task InitializeAsync(CancellationToken ct = default);
+}
+
 public class DailyNotificationService(
     IServiceScopeFactory scopes,
     IDatabaseInitializer db,

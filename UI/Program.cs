@@ -1,7 +1,10 @@
 ﻿using System.Net.Sockets;
 using Application;
 using Application.Repositories;
-using Domain;
+using Application.Services;
+using Application.Sessions;
+using Application.Wizard;
+using Application.Wizard.WizardSteps;
 using Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -60,7 +63,8 @@ builder.Services.AddHostedService<DailyNotificationService>();
 
 // Application
 builder.Services.AddScoped<EventService>();
-builder.Services.AddScoped<DiscoveryService>();
+builder.Services.AddScoped<FeedService>();
+builder.Services.AddScoped<FavoritesService>();
 builder.Services.AddSingleton<IWizardStep, TitleStep>();
 builder.Services.AddSingleton<IWizardStep, CategoryStep>();
 builder.Services.AddSingleton<IWizardStep, DateStep>();

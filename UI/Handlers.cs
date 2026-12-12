@@ -1,7 +1,12 @@
 using Application;
 using Application.Repositories;
+using Application.Services;
+using Application.Sessions;
+using Application.Wizard;
 using Domain.Entities;
+using Infrastructure;
 using Microsoft.Extensions.Logging;
+
 
 namespace UI;
 
@@ -29,7 +34,9 @@ public sealed class ScreenHelper(IBotPort bot)
 
     public Task SendEventAsync(long chatId, Event e, BotKeyboard kb, string extra = "",
         CancellationToken ct = default) =>
-        !string.IsNullOrEmpty(e.PhotoFileId) ? bot.SendPhotoAsync(chatId, e.PhotoFileId, EventFormatter.CardText(e, extra), kb, ct) : bot.SendTextAsync(chatId, EventFormatter.CardText(e, extra), kb, ct);
+        !string.IsNullOrEmpty(e.PhotoFileId)
+            ? bot.SendPhotoAsync(chatId, e.PhotoFileId, EventFormatter.CardText(e, extra), kb, ct)
+            : bot.SendTextAsync(chatId, EventFormatter.CardText(e, extra), kb, ct);
 
     public async Task ShowEventAsync(IncomingCallback cb, Event e, BotKeyboard kb, string extra = "",
         CancellationToken ct = default)
@@ -41,11 +48,13 @@ public sealed class ScreenHelper(IBotPort bot)
             await bot.EditTextAsync(cb.ChatId, cb.MessageId, EventFormatter.CardText(e, extra), kb, ct);
             return;
         }
+
         if (cb.MessageHasPhoto && hasNewPhoto)
         {
             await bot.EditPhotoAsync(cb.ChatId, cb.MessageId, e.PhotoFileId!, text, kb, ct);
             return;
         }
+
         await bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
         await SendEventAsync(cb.ChatId, e, kb, extra, ct);
     }
@@ -170,16 +179,14 @@ public sealed class WizardHandler : ICallbackHandler
 {
     private readonly WizardEngine _wizard;
     private readonly EventService _events;
-    private readonly IStateStore _states;
     private readonly IBotPort _bot;
     private readonly ScreenHelper _screen;
 
-    public WizardHandler(WizardEngine wizard, EventService events, IStateStore states, IBotPort bot,
+    public WizardHandler(WizardEngine wizard, EventService events, IBotPort bot,
         ScreenHelper screen)
     {
         _wizard = wizard;
         _events = events;
-        _states = states;
         _bot = bot;
         _screen = screen;
     }
@@ -195,7 +202,8 @@ public sealed class WizardHandler : ICallbackHandler
             await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
             await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
             var step = _wizard.StartCreate(cb.UserId);
-            await _bot.SendTextAsync(cb.ChatId, step.PromptHtml, KogaKeyboards.WizardStep(step, false), ct);
+            await _bot.SendTextAsync(cb.ChatId, WizardStepPresenter.PromptHtml(step.Key),
+                KogaKeyboards.WizardStep(step, false), ct);
             return;
         }
 
@@ -206,7 +214,10 @@ public sealed class WizardHandler : ICallbackHandler
             if (owned.IsFailure) return;
             var rows = _wizard.OrderedSteps
                 .Select(s => (IReadOnlyList<BotButton>)
-                    [BotButton.Cb(s.DisplayName, $"ef:{editId}:{s.Key.ToString().ToLowerInvariant()}")])
+                [
+                    BotButton.Cb(WizardStepPresenter.DisplayName(s.Key),
+                        $"ef:{editId}:{s.Key.ToString().ToLowerInvariant()}")
+                ])
                 .Append([BotButton.Cb("‹ Назад", $"my:{editId}")])
                 .ToList();
             await _screen.ReplaceAsync(cb, "Что изменить?", new BotKeyboard(rows), ct);
@@ -224,7 +235,7 @@ public sealed class WizardHandler : ICallbackHandler
                 if (start.IsSuccess)
                 {
                     await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
-                    await _bot.SendTextAsync(cb.ChatId, start.Value.PromptHtml,
+                    await _bot.SendTextAsync(cb.ChatId, WizardStepPresenter.PromptHtml(start.Value.Key),
                         KogaKeyboards.WizardStep(start.Value, true), ct);
                 }
             }
@@ -235,7 +246,7 @@ public sealed class WizardHandler : ICallbackHandler
         if (cb.Data == "cancel")
         {
             await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            _states.GetOrCreate(cb.UserId).ClearWizard();
+            _wizard.Cancel(cb.UserId);
             await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
             await _bot.SendTextAsync(cb.ChatId, "Отменено.",
                 BotKeyboard.Of([BotButton.Cb("🗂️ Мои мероприятия", "manage")], KogaKeyboards.ToHome), ct);
@@ -247,7 +258,7 @@ public sealed class WizardHandler : ICallbackHandler
             await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
             await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
             await HandleOutcomeAsync(cb.ChatId,
-                await _wizard.ProcessAsync(cb.UserId, new WizardInput(IsSkip: true), ct), ct);
+                await _wizard.ProcessAsync(cb.UserId, new WizardInput.Skip(), ct), ct);
             return;
         }
 
@@ -256,7 +267,7 @@ public sealed class WizardHandler : ICallbackHandler
             await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
             await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
             await HandleOutcomeAsync(cb.ChatId,
-                await _wizard.ProcessAsync(cb.UserId, new WizardInput(CategoryIndex: catIdx), ct), ct);
+                await _wizard.ProcessAsync(cb.UserId, new WizardInput.Choice(catIdx), ct), ct);
         }
     }
 
@@ -264,58 +275,54 @@ public sealed class WizardHandler : ICallbackHandler
     {
         var step = _wizard.CurrentStep(msg.UserId);
         if (step is null) return false;
-        if (step.Key == WizardStepKey.Category) return true;
+        if (step.InputKind == WizardInputKind.Choice) return true;
 
-        var outcome =
-            await _wizard.ProcessAsync(msg.UserId, new WizardInput(msg.Text, msg.PhotoFileId, msg.HasPhoto), ct);
+        WizardInput input = msg.HasPhoto
+            ? new WizardInput.Photo(msg.PhotoFileId)
+            : new WizardInput.Text(msg.Text);
+
+        var outcome = await _wizard.ProcessAsync(msg.UserId, input, ct);
         await HandleOutcomeAsync(msg.ChatId, outcome, ct);
         return true;
     }
 
     private async Task HandleOutcomeAsync(long chatId, WizardOutcome outcome, CancellationToken ct)
     {
-        switch (outcome.Status)
+        switch (outcome)
         {
-            case WizardStatus.ValidationFailed:
-                await _bot.SendTextAsync(chatId, outcome.Error ?? "Некорректный ввод.", ct: ct);
+            case WizardOutcome.ValidationFailed(var error):
+                await _bot.SendTextAsync(chatId, error.Message, ct: ct);
                 break;
-            case WizardStatus.NextStep when outcome.NextStep is not null:
-                await _bot.SendTextAsync(chatId, outcome.NextStep.PromptHtml,
-                    KogaKeyboards.WizardStep(outcome.NextStep, false), ct);
+            case WizardOutcome.NextStep(var nextStep):
+                await _bot.SendTextAsync(chatId, WizardStepPresenter.PromptHtml(nextStep.Key),
+                    KogaKeyboards.WizardStep(nextStep, false), ct);
                 break;
-            case WizardStatus.Created:
+            case WizardOutcome.Created:
                 await _bot.SendTextAsync(chatId,
                     "✅ <b>Мероприятие создано!</b>\nАнкета появится в поиске по выбранной категории.",
                     BotKeyboard.Of([BotButton.Cb("🗂️ Мои мероприятия", "manage")],
                         [BotButton.Cb("🔎 Посмотреть в поиске", "find")], KogaKeyboards.ToHome), ct);
                 break;
-            case WizardStatus.Updated when outcome.UpdatedEvent is not null:
+            case WizardOutcome.Updated(var updatedEvent):
                 await _bot.SendTextAsync(chatId, "✅ Изменения сохранены!", ct: ct);
-                await _screen.SendEventAsync(chatId, outcome.UpdatedEvent, KogaKeyboards.Owner(outcome.UpdatedEvent),
-                    EventFormatter.OwnerExtra(outcome.UpdatedEvent), ct);
+                await _screen.SendEventAsync(chatId, updatedEvent, KogaKeyboards.Owner(updatedEvent),
+                    EventFormatter.OwnerExtra(updatedEvent), ct);
                 break;
-            case WizardStatus.NotFound:
+            case WizardOutcome.NotFound:
                 await _bot.SendTextAsync(chatId, "Мероприятие не найдено.", KogaKeyboards.Home, ct);
+                break;
+            case WizardOutcome.Inactive:
                 break;
         }
     }
 }
 
-public sealed class DiscoveryHandler : ICallbackHandler
+public sealed class DiscoveryHandler(
+    FeedService feed,
+    FavoritesService favorites,
+    IBotPort bot,
+    ScreenHelper screen) : ICallbackHandler
 {
-    private readonly DiscoveryService _discovery;
-    private readonly IStateStore _states;
-    private readonly IBotPort _bot;
-    private readonly ScreenHelper _screen;
-
-    public DiscoveryHandler(DiscoveryService discovery, IStateStore states, IBotPort bot, ScreenHelper screen)
-    {
-        _discovery = discovery;
-        _states = states;
-        _bot = bot;
-        _screen = screen;
-    }
-
     public bool CanHandle(string data) =>
         data is "find" or "go" or "dis" or "like" or "next" or "undo" or "joinc" or "favs" ||
         data.StartsWith("cat:") || data.StartsWith("join:") || data.StartsWith("fav:") || data.StartsWith("unfav:");
@@ -324,62 +331,62 @@ public sealed class DiscoveryHandler : ICallbackHandler
     {
         if (cb.Data == "find")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            await _screen.ReplaceAsync(cb, EventFormatter.CategoriesText,
-                KogaKeyboards.CategoryPicker(_states.GetOrCreate(cb.UserId).ChosenCategories), ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await screen.ReplaceAsync(cb, EventFormatter.CategoriesText,
+                KogaKeyboards.CategoryPicker(feed.GetChosenCategories(cb.UserId)), ct);
             return;
         }
 
         if (cb.Data.StartsWith("cat:") && int.TryParse(cb.Data.AsSpan(4), out var idx))
         {
-            var chosen = _discovery.ToggleCategory(cb.UserId, idx);
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            await _bot.EditMarkupAsync(cb.ChatId, cb.MessageId, KogaKeyboards.CategoryPicker(chosen), ct);
+            var chosen = feed.ToggleCategory(cb.UserId, idx);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await bot.EditMarkupAsync(cb.ChatId, cb.MessageId, KogaKeyboards.CategoryPicker(chosen), ct);
             return;
         }
 
         if (cb.Data == "go")
         {
-            var res = await _discovery.StartFeedAsync(cb.UserId, ct);
+            var res = await feed.StartFeedAsync(cb.UserId, ct);
             if (res.IsFailure)
             {
-                await _bot.AnswerCallbackAsync(cb.CallbackId, res.Error!.Message, true, ct);
+                await bot.AnswerCallbackAsync(cb.CallbackId, res.Error!.Message, true, ct);
                 return;
             }
 
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
             await RenderFeedAsync(cb, res.Value, ct);
             return;
         }
 
         if (cb.Data is "dis" or "like")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            await RenderFeedAsync(cb, await _discovery.VoteAsync(cb.UserId, cb.Data == "like", ct), ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await RenderFeedAsync(cb, await feed.VoteAsync(cb.UserId, cb.Data == "like", ct), ct);
             return;
         }
 
         if (cb.Data == "next")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            await RenderFeedAsync(cb, await _discovery.NextAsync(cb.UserId, ct), ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await RenderFeedAsync(cb, await feed.NextAsync(cb.UserId, ct), ct);
             return;
         }
 
         if (cb.Data == "undo")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, "Возвращаем прошлую карточку", ct: ct);
-            await RenderFeedAsync(cb, await _discovery.UndoDislikeAsync(cb.UserId, ct), ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, "Возвращаем прошлую карточку", ct: ct);
+            await RenderFeedAsync(cb, await feed.UndoDislikeAsync(cb.UserId, ct), ct);
             return;
         }
 
         if (cb.Data == "joinc")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            var ev = await _discovery.GetCurrentForJoinAsync(cb.UserId, ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            var ev = await feed.GetCurrentForJoinAsync(cb.UserId, ct);
             if (ev is null)
             {
-                await RenderFeedAsync(cb, await _discovery.CurrentAsync(cb.UserId, ct), ct);
+                await RenderFeedAsync(cb, await feed.CurrentAsync(cb.UserId, ct), ct);
                 return;
             }
 
@@ -389,82 +396,94 @@ public sealed class DiscoveryHandler : ICallbackHandler
 
         if (cb.Data.StartsWith("join:") && long.TryParse(cb.Data.AsSpan(5), out var joinId))
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            var ev = await _discovery.GetEventAsync(joinId, ct);
-            if (ev is null)
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            var res = await favorites.GetFavoriteAsync(cb.UserId, joinId, ct);
+            if (res.IsFailure)
             {
                 await RenderFavsAsync(cb, ct);
                 return;
             }
 
-            await RenderJoinAsync(cb, ev, true, ct);
+            await RenderJoinAsync(cb, res.Value, true, ct);
             return;
         }
 
         if (cb.Data == "favs")
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
             await RenderFavsAsync(cb, ct);
             return;
         }
 
         if (cb.Data.StartsWith("fav:") && long.TryParse(cb.Data.AsSpan(4), out var favId))
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            var ev = await _discovery.GetEventAsync(favId, ct);
-            if (ev is null)
+            await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
+            var res = await favorites.GetFavoriteAsync(cb.UserId, favId, ct);
+            if (res.IsFailure)
             {
                 await RenderFavsAsync(cb, ct);
                 return;
             }
 
-            await _screen.ShowEventAsync(cb, ev,
-                BotKeyboard.Of([BotButton.Cb("🙌 Пойду", $"join:{ev.Id}")],
-                    [BotButton.Cb("👎 Не интересно", $"unfav:{ev.Id}")], [BotButton.Cb("‹ Назад в избранное", "favs")]),
+            await screen.ShowEventAsync(cb, res.Value,
+                BotKeyboard.Of(
+                    [BotButton.Cb("🙌 Пойду", $"join:{res.Value.Id}")],
+                    [BotButton.Cb("👎 Не интересно", $"unfav:{res.Value.Id}")],
+                    [BotButton.Cb("‹ Назад в избранное", "favs")]),
                 ct: ct);
             return;
         }
 
         if (cb.Data.StartsWith("unfav:") && long.TryParse(cb.Data.AsSpan(6), out var unfavId))
         {
-            await _bot.AnswerCallbackAsync(cb.CallbackId, "Убрано из избранного", ct: ct);
-            await _discovery.UnfavoriteAsync(cb.UserId, unfavId, ct);
-            await _bot.SafeDeleteAsync(cb.ChatId, cb.MessageId, ct);
-            var favs = await _discovery.GetFavoritesAsync(cb.UserId, ct);
-            await _bot.SendTextAsync(cb.ChatId,
-                "💜 <b>Избранное</b>" + (favs.Count == 0 ? "\n\n💌 Здесь пока пусто." : ""),
-                KogaKeyboards.Favorites(favs), ct);
+            await bot.AnswerCallbackAsync(cb.CallbackId, "Убрано из избранного", ct: ct);
+            await favorites.UnfavoriteAsync(cb.UserId, unfavId, ct);
+            await RenderFavsAsync(cb, ct);
         }
     }
 
     private Task RenderFeedAsync(IncomingCallback cb, FeedState state, CancellationToken ct) =>
-        state.Expired
-            ? _screen.ReplaceAsync(cb, "Сессия поиска устарела. Выбери категории заново.",
-                BotKeyboard.Of([BotButton.Cb("Выбрать категории", "find")], KogaKeyboards.ToHome), ct)
-            : state.Empty || state.Event is null
-                ? _screen.ReplaceAsync(cb,
-                    "🪁 <b>Пока всё просмотрено</b>\nПо выбранным категориям больше нет карточек. Попробуй поменять категории или вернись позже.",
-                    BotKeyboard.Of(
-                        state.CanUndo ? [BotButton.Cb("↩️ Вернуться к прошлому", "undo")] : null,
-                        [BotButton.Cb("Изменить категории", "find")],
-                        [BotButton.Cb("💜 Избранное", "favs")],
-                        KogaKeyboards.ToHome), ct)
-                : _screen.ShowEventAsync(cb, state.Event, KogaKeyboards.FeedCard(state.CanUndo), ct: ct);
+        state switch
+        {
+            FeedState.Expired => screen.ReplaceAsync(
+                cb,
+                "Сессия поиска устарела. Выбери категории заново.",
+                BotKeyboard.Of([BotButton.Cb("Выбрать категории", "find")], KogaKeyboards.ToHome),
+                ct),
+
+            FeedState.Empty(var canUndo) => screen.ReplaceAsync(
+                cb,
+                "🪁 <b>Пока всё просмотрено</b>\nПо выбранным категориям больше нет карточек. Попробуй поменять категории или вернись позже.",
+                BotKeyboard.Of(
+                    canUndo ? [BotButton.Cb("↩️ Вернуться к прошлому", "undo")] : null,
+                    [BotButton.Cb("Изменить категории", "find")],
+                    [BotButton.Cb("💜 Избранное", "favs")],
+                    KogaKeyboards.ToHome),
+                ct),
+
+            FeedState.Card(var ev, var canUndo) => screen.ShowEventAsync(
+                cb,
+                ev,
+                KogaKeyboards.FeedCard(canUndo),
+                ct: ct),
+
+            _ => throw new ArgumentOutOfRangeException(nameof(state), state, null)
+        };
 
     private Task RenderJoinAsync(IncomingCallback cb, Event ev, bool fromFav, CancellationToken ct) =>
-        _screen.ReplaceAsync(cb, EventFormatter.JoinText(ev),
+        screen.ReplaceAsync(cb, EventFormatter.JoinText(ev),
             BotKeyboard.Of(KogaKeyboards.GroupRow(ev),
                 [fromFav ? BotButton.Cb("‹ Назад в избранное", "favs") : BotButton.Cb("Продолжить поиск →", "next")],
                 KogaKeyboards.ToHome), ct);
 
     private async Task RenderFavsAsync(IncomingCallback cb, CancellationToken ct)
     {
-        var favs = await _discovery.GetFavoritesAsync(cb.UserId, ct);
+        var favs = await favorites.GetFavoritesAsync(cb.UserId, ct);
         var text = "💜 <b>Избранное</b>\nОткрой любое понравившееся мероприятие и реши, хочешь ли пойти." +
                    (favs.Count == 0
                        ? "\n\n💌 Здесь пока пусто. Нажимай «Нравится» в ленте, чтобы сохранить мероприятие."
                        : "");
-        await _screen.ReplaceAsync(cb, text, KogaKeyboards.Favorites(favs), ct);
+        await screen.ReplaceAsync(cb, text, KogaKeyboards.Favorites(favs), ct);
     }
 }
 

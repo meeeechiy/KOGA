@@ -7,6 +7,7 @@ using Domain.Entities;
 using Domain.helpers;
 using Domain.ValueObjects;
 using Npgsql;
+using Application.Sessions;
 
 namespace Infrastructure;
 
@@ -86,10 +87,10 @@ public sealed class PostgresEventRepository : IEventRepository
         return await ReadAllAsync(cmd, ct);
     }
 
-    public async Task<IReadOnlyList<long>> GetFeedIdsAsync(long viewerId, IReadOnlyCollection<string> categories,
+    public async Task<IReadOnlyList<long>> GetFeedIdsAsync(long viewerId, FeedFilter filter,
         CancellationToken ct = default)
     {
-        if (categories.Count == 0) return [];
+        if (filter.Categories.Count == 0) return [];
 
         await using var cmd = _dataSource.CreateCommand("""
                                                         SELECT e.id
@@ -100,9 +101,13 @@ public sealed class PostgresEventRepository : IEventRepository
                                                               SELECT 1 FROM skips s
                                                               WHERE s.user_id = @v AND s.event_id = e.id
                                                           )
+                                                          AND NOT EXISTS (
+                                                              SELECT 1 FROM favorites f
+                                                              WHERE f.user_id = @v AND f.event_id = e.id
+                                                          )
                                                         ORDER BY e.id DESC;
                                                         """);
-        cmd.Parameters.AddWithValue("categories", categories.ToArray());
+        cmd.Parameters.AddWithValue("categories", filter.Categories.Select(c => c.Name).ToArray());
         cmd.Parameters.AddWithValue("v", viewerId);
 
         var ids = new List<long>();
@@ -271,20 +276,22 @@ public sealed class PostgresInteractionRepository : IInteractionRepository
         cmd.Parameters.AddWithValue("u", userId);
         return await PostgresEventRepository.ReadAllAsync(cmd, ct);
     }
-
-    public async Task MarkFavoriteAsync(long userId, long eventId, CancellationToken ct = default)
+    
+    public async Task<Event?> GetFavoriteAsync(long userId, long eventId, CancellationToken ct = default)
     {
         await using var cmd = _dataSource.CreateCommand("""
-                                                        INSERT INTO favorites (user_id, event_id)
-                                                        VALUES (@u, @e)
-                                                        ON CONFLICT (user_id, event_id) DO NOTHING;
+                                                        SELECT e.*
+                                                        FROM favorites f
+                                                        JOIN events e ON e.id = f.event_id
+                                                        WHERE f.user_id = @u AND f.event_id = @e;
                                                         """);
         cmd.Parameters.AddWithValue("u", userId);
         cmd.Parameters.AddWithValue("e", eventId);
-        await cmd.ExecuteNonQueryAsync(ct);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? PostgresEventRepository.Map(r) : null;
     }
 
-    public async Task MarkSkipAsync(long userId, long eventId, CancellationToken ct = default)
+    public async Task RemoveFavoriteAndSkipAsync(long userId, long eventId, CancellationToken ct = default)
     {
         await using var conn = await _dataSource.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
@@ -309,6 +316,30 @@ public sealed class PostgresInteractionRepository : IInteractionRepository
         }
 
         await tx.CommitAsync(ct);
+    }
+
+    public async Task MarkFavoriteAsync(long userId, long eventId, CancellationToken ct = default)
+    {
+        await using var cmd = _dataSource.CreateCommand("""
+                                                        INSERT INTO favorites (user_id, event_id)
+                                                        VALUES (@u, @e)
+                                                        ON CONFLICT (user_id, event_id) DO NOTHING;
+                                                        """);
+        cmd.Parameters.AddWithValue("u", userId);
+        cmd.Parameters.AddWithValue("e", eventId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task MarkSkipAsync(long userId, long eventId, CancellationToken ct = default)
+    {
+        await using var cmd = _dataSource.CreateCommand("""
+                                                        INSERT INTO skips (user_id, event_id)
+                                                        VALUES (@u, @e)
+                                                        ON CONFLICT (user_id, event_id) DO NOTHING;
+                                                        """);
+        cmd.Parameters.AddWithValue("u", userId);
+        cmd.Parameters.AddWithValue("e", eventId);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     public async Task RemoveSkipAsync(long userId, long eventId, CancellationToken ct = default)
