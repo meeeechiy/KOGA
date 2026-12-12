@@ -8,6 +8,7 @@ using Domain.helpers;
 using Domain.ValueObjects;
 using Npgsql;
 
+
 namespace Infrastructure;
 
 public sealed class PostgresDatabaseInitializer : IDatabaseInitializer

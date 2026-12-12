@@ -1,7 +1,6 @@
 ﻿using System.Net.Sockets;
 using Application;
 using Application.Repositories;
-using Domain;
 using Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -9,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Telegram.Bot;
 using UI;
+using Microsoft.EntityFrameworkCore;
 
 var token = Environment.GetEnvironmentVariable("BOT_TOKEN");
 if (string.IsNullOrWhiteSpace(token))
@@ -28,7 +28,9 @@ builder.Services.Configure<BotOptions>(o => { o.Token = token; });
 
 // Infrastructure
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+builder.Services.AddDbContext<KogaDbContext>(options => { options.UseNpgsql(connectionString); });
 builder.Services.AddSingleton<IDatabaseInitializer, PostgresDatabaseInitializer>();
+builder.Services.AddHostedService<DailyNotificationService>();
 builder.Services.AddSingleton<IStateStore, InMemoryStateStore>();
 builder.Services.AddScoped<IEventRepository, PostgresEventRepository>();
 builder.Services.AddScoped<IInteractionRepository, PostgresInteractionRepository>();

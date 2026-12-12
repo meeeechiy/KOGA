@@ -4,7 +4,7 @@ using Domain.Validations;
 
 namespace Domain.ValueObjects;
 
-public class EventDescription
+public record EventDescription
 {
     public string Value { get; }
     public const int MinLength = 1;

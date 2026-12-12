@@ -5,15 +5,20 @@ namespace Application.Users;
 
 public class BotUser
 {
-    public long UserId { get; }
+    public long UserId { get; private set; }
     public long ChatId { get; private set; }
     public bool NotifyEnabled { get; private set; }
+    public DateOnly? LastNotifiedDate { get; private set; }
 
     private BotUser(long userId, long chatId, bool notifyEnabled)
     {
         UserId = userId;
         ChatId = chatId;
         NotifyEnabled = notifyEnabled;
+    }
+    public void MarkNotified(DateOnly date)
+    {
+        LastNotifiedDate = date;
     }
 
     public static Result<BotUser> Create(long userId, long chatId, bool notifyEnabled)

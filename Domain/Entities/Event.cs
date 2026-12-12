@@ -6,8 +6,8 @@ namespace Domain.Entities;
 
 public class Event
 {
-    public long Id { get; }
-    public long OwnerId { get; }
+    public long Id { get; private set; }
+    public long OwnerId { get; private set; }
     public EventTitle Title { get; private set; }
     public EventDescription Description { get; private set; }
     public Category Category { get; private set; }
@@ -17,7 +17,7 @@ public class Event
     public string? PhotoFileId { get; private set; }
 
     private Event(long id, long ownerId, EventTitle title, EventDescription description, Category category,
-        PeopleCount peopleCount, EventDate? eventDate, GroupLink groupLink, string? photoFileId)
+        PeopleCount peopleCount, EventDate? date, GroupLink groupLink, string? photoFileId)
     {
         Id = id;
         OwnerId = ownerId;
@@ -25,7 +25,7 @@ public class Event
         Description = description;
         Category = category;
         PeopleCount = peopleCount;
-        Date = eventDate;
+        Date = date;
         GroupLink = groupLink;
         PhotoFileId = photoFileId;
     }
