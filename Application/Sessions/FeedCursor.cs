@@ -4,7 +4,7 @@ public sealed class FeedCursor
 {
     private sealed record DislikedItem(long EventId, int Index);
 
-    private readonly IReadOnlyList<long> _ids;
+    private readonly List<long> _ids;
     private int _index;
     private DislikedItem? _lastDisliked;
 

@@ -47,3 +47,5 @@ public record IncomingCallback(
     string Data);
 
 public record IncomingUpdate(IncomingMessage? Message, IncomingCallback? Callback);
+
+public class BotBlockedByUserException(string message, Exception inner) : Exception(message, inner);

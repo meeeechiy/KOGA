@@ -21,5 +21,5 @@ public sealed class DateStep : WizardStep<EventDate?>
         };
 
     protected override void ApplyToDraft(WizardDraft d, EventDate? v) => d.SetDate(v);
-    protected override void ApplyToEvent(Event e, EventDate? v) => e.ChangeDate(v);
+    protected override Result ApplyToEvent(Event e, EventDate? v) => e.ChangeDate(v);
 }

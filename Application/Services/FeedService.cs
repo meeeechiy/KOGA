@@ -1,3 +1,4 @@
+using Application.Metrics;
 using Application.Repositories;
 using Application.Sessions;
 using Domain.Entities;
@@ -6,8 +7,14 @@ using Domain.ValueObjects;
 
 namespace Application.Services;
 
-public sealed class FeedService(IEventRepository events, IInteractionRepository interactions, IStateStore states)
+public sealed class FeedService(
+    IEventRepository events,
+    IInteractionRepository interactions,
+    IStateStore states,
+    IMetricsTracker? metrics = null)
 {
+    private readonly IMetricsTracker _metrics = metrics ?? NullMetricsTracker.Instance;
+
     public IReadOnlySet<Category> ToggleCategory(long userId, int categoryIdx)
     {
         var session = states.GetOrCreate(userId);
@@ -26,14 +33,14 @@ public sealed class FeedService(IEventRepository events, IInteractionRepository 
 
         var ids = await events.GetFeedIdsAsync(userId, new FeedFilter(session.Categories.Chosen), ct);
         session.StartFeed(ids);
-        return Result<FeedState>.Ok(await ResolveCardAsync(session, ct));
+        return Result<FeedState>.Ok(await ResolveCardAsync(userId, session, trackView: true, ct));
     }
-    
+
     public IReadOnlySet<Category> GetChosenCategories(long userId) =>
         states.GetOrCreate(userId).Categories.Chosen;
 
     public Task<FeedState> CurrentAsync(long userId, CancellationToken ct = default) =>
-        ResolveCardAsync(states.GetOrCreate(userId), ct);
+        ResolveCardAsync(userId, states.GetOrCreate(userId), trackView: false, ct);
 
     public async Task<FeedState> VoteAsync(long userId, bool like, CancellationToken ct = default)
     {
@@ -44,22 +51,24 @@ public sealed class FeedService(IEventRepository events, IInteractionRepository 
             {
                 await interactions.MarkFavoriteAsync(userId, id, ct);
                 feed.RecordLike();
+                await _metrics.TrackAsync(userId, MetricEventType.CardLiked, id, ct: ct);
             }
             else
             {
                 await interactions.MarkSkipAsync(userId, id, ct);
                 feed.RecordDislike();
+                await _metrics.TrackAsync(userId, MetricEventType.CardDisliked, id, ct: ct);
             }
         }
 
-        return await ResolveCardAsync(session, ct);
+        return await ResolveCardAsync(userId, session, trackView: true, ct);
     }
 
     public Task<FeedState> NextAsync(long userId, CancellationToken ct = default)
     {
         var session = states.GetOrCreate(userId);
         session.Feed?.MoveNext();
-        return ResolveCardAsync(session, ct);
+        return ResolveCardAsync(userId, session, trackView: true, ct);
     }
 
     public async Task<Event?> GetCurrentForJoinAsync(long userId, CancellationToken ct = default)
@@ -72,14 +81,18 @@ public sealed class FeedService(IEventRepository events, IInteractionRepository 
     {
         var session = states.GetOrCreate(userId);
         if (session.Feed is not { } feed || feed.PeekUndoEventId() is not { } eventId)
-            return await ResolveCardAsync(session, ct);
+            return await ResolveCardAsync(userId, session, trackView: false, ct);
 
         await interactions.RemoveSkipAsync(userId, eventId, ct);
         feed.CommitUndo();
-        return await ResolveCardAsync(session, ct);
+        return await ResolveCardAsync(userId, session, trackView: false, ct);
     }
 
-    private async Task<FeedState> ResolveCardAsync(UserSession session, CancellationToken ct)
+    private async Task<FeedState> ResolveCardAsync(
+        long userId,
+        UserSession session,
+        bool trackView,
+        CancellationToken ct)
     {
         if (session.Feed is not { } feed)
             return new FeedState.Expired();
@@ -88,7 +101,12 @@ public sealed class FeedService(IEventRepository events, IInteractionRepository 
         {
             var ev = await events.GetByIdAsync(id, ct);
             if (ev is not null)
+            {
+                if (trackView)
+                    await _metrics.TrackAsync(userId, MetricEventType.CardViewed, ev.Id, ct: ct);
+
                 return new FeedState.Card(ev, feed.CanUndo);
+            }
 
             feed.SkipMissing();
         }

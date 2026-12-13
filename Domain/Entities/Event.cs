@@ -1,13 +1,13 @@
+using Domain.Errors;
 using Domain.helpers;
 using Domain.ValueObjects;
-using Domain.Errors;
 
 namespace Domain.Entities;
 
 public class Event
 {
-    public long Id { get; }
-    public long OwnerId { get; }
+    public long Id { get; private set; }
+    public long OwnerId { get; private set; }
     public EventTitle Title { get; private set; }
     public EventDescription Description { get; private set; }
     public Category Category { get; private set; }
@@ -16,8 +16,17 @@ public class Event
     public GroupLink GroupLink { get; private set; }
     public string? PhotoFileId { get; private set; }
 
+    private Event()
+    {
+        Title = null!;
+        Description = null!;
+        Category = null!;
+        PeopleCount = null!;
+        GroupLink = null!;
+    }
+
     private Event(long id, long ownerId, EventTitle title, EventDescription description, Category category,
-        PeopleCount peopleCount, EventDate? eventDate, GroupLink groupLink, string? photoFileId)
+        PeopleCount peopleCount, EventDate? date, GroupLink groupLink, string? photoFileId)
     {
         Id = id;
         OwnerId = ownerId;
@@ -25,7 +34,7 @@ public class Event
         Description = description;
         Category = category;
         PeopleCount = peopleCount;
-        Date = eventDate;
+        Date = date;
         GroupLink = groupLink;
         PhotoFileId = photoFileId;
     }
@@ -38,6 +47,7 @@ public class Event
         {
             return Result<Event>.Fail(validation.Error!);
         }
+
         if (eventDate is not null && eventDate.IsPast())
         {
             return Result<Event>.Fail(EventErrors.DateInPast);
@@ -56,7 +66,6 @@ public class Event
         }
 
         var validation = ValidateParams(ownerId, title, description, category, peopleCount, groupLink);
-
         if (validation.IsFailure)
         {
             return Result<Event>.Fail(validation.Error!);
@@ -102,29 +111,59 @@ public class Event
         return Result.Ok();
     }
 
-    public void ChangeTitle(EventTitle title)
+    public Result ChangeTitle(EventTitle title)
     {
-        Title = title ?? throw new ArgumentNullException(nameof(title));
+        if (title is null)
+        {
+            return Result.Fail(EventErrors.InvalidTitle);
+        }
+
+        Title = title;
+        return Result.Ok();
     }
 
-    public void ChangeDescription(EventDescription description)
+    public Result ChangeDescription(EventDescription description)
     {
-        Description = description ?? throw new ArgumentNullException(nameof(description));
+        if (description is null)
+        {
+            return Result.Fail(EventErrors.InvalidDescription);
+        }
+
+        Description = description;
+        return Result.Ok();
     }
 
-    public void ChangeCategory(Category category)
+    public Result ChangeCategory(Category category)
     {
-        Category = category ??  throw new System.ArgumentNullException(nameof(category));
+        if (category is null)
+        {
+            return Result.Fail(EventErrors.InvalidCategory);
+        }
+
+        Category = category;
+        return Result.Ok();
     }
 
-    public void ChangePeopleCount(PeopleCount peopleCount)
+    public Result ChangePeopleCount(PeopleCount peopleCount)
     {
-        PeopleCount = peopleCount ?? throw new ArgumentNullException(nameof(peopleCount));
+        if (peopleCount is null)
+        {
+            return Result.Fail(EventErrors.InvalidPeopleCount);
+        }
+
+        PeopleCount = peopleCount;
+        return Result.Ok();
     }
 
-    public void ChangeGroupLink(GroupLink groupLink)
+    public Result ChangeGroupLink(GroupLink groupLink)
     {
-        GroupLink = groupLink ?? throw new ArgumentNullException(nameof(groupLink));
+        if (groupLink is null)
+        {
+            return Result.Fail(EventErrors.GroupLinkRequired);
+        }
+
+        GroupLink = groupLink;
+        return Result.Ok();
     }
 
     public void ChangePhotoFileId(string? photoFileId)
@@ -132,16 +171,16 @@ public class Event
         PhotoFileId = photoFileId;
     }
 
-    public void ChangeDate(EventDate? date)
+    public Result ChangeDate(EventDate? date)
     {
         if (date is not null && date.IsPast())
         {
-            throw new ArgumentOutOfRangeException(nameof(date));
+            return Result.Fail(EventErrors.DateInPast);
         }
 
         Date = date;
+        return Result.Ok();
     }
-    
 
     public bool IsOwnedBy(long userId) => OwnerId == userId;
 }

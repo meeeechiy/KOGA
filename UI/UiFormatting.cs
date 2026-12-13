@@ -1,5 +1,4 @@
 using System.Net;
-using Application;
 using Application.Wizard;
 using Domain.Entities;
 using Domain.ValueObjects;
@@ -34,18 +33,10 @@ public static class EventFormatter
             $"👥 Количество участников: {e.PeopleCount.Value}{extra}";
     }
 
-    public static string OwnerExtra(Event e) =>
-        HasValidGroup(e) ? string.Empty : "\n\n🔗 Ссылка на Telegram-группу не добавлена.";
+    public static string OwnerExtra(Event e) => string.Empty;
 
-    public static string JoinText(Event e)
-    {
-        var text =
-            $"🎉 <b>Отличный выбор!</b>\nТы собираешься на «{Esc(e.Title.Value)}». Свяжись с организатором и уточни детали встречи.";
-        if (!HasValidGroup(e)) text += "\n\n🔗 Организатор пока не добавил ссылку на Telegram-группу.";
-        return text;
-    }
-
-    public static bool HasValidGroup(Event e) => e.GroupLink is not null;
+    public static string JoinText(Event e) =>
+        $"🎉 <b>Отличный выбор!</b>\nТы собираешься на «{Esc(e.Title.Value)}». Свяжись с организатором и уточни детали встречи.";
 }
 
 public static class KogaKeyboards
@@ -65,9 +56,7 @@ public static class KogaKeyboards
         ]);
 
     public static IReadOnlyList<BotButton> GroupRow(Event e) =>
-        EventFormatter.HasValidGroup(e)
-            ? [BotButton.Link("↗ Открыть группу мероприятия", e.GroupLink.Value)]
-            : [];
+        [BotButton.Link("↗ Открыть группу мероприятия", e.GroupLink.Value)];
 
     public static BotKeyboard Owner(Event e) => BotKeyboard.Of(
         GroupRow(e),

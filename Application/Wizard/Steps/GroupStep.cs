@@ -15,5 +15,5 @@ public sealed class GroupStep : WizardStep<GroupLink>
         input is WizardInput.Text(var text)
             ? GroupLink.Create(text)
             : Result<GroupLink>.Fail(EventErrors.InvalidGroupLink);    protected override void ApplyToDraft(WizardDraft d, GroupLink v) => d.SetGroupLink(v);
-    protected override void ApplyToEvent(Event e, GroupLink v) => e.ChangeGroupLink(v);
+    protected override Result ApplyToEvent(Event e, GroupLink v) => e.ChangeGroupLink(v);
 }

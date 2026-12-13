@@ -15,5 +15,5 @@ public sealed class PeopleStep : WizardStep<PeopleCount>
         input is WizardInput.Text(var text)
             ? PeopleCount.Create(text)
             : Result<PeopleCount>.Fail(EventErrors.InvalidPeopleCount);    protected override void ApplyToDraft(WizardDraft d, PeopleCount v) => d.SetPeople(v);
-    protected override void ApplyToEvent(Event e, PeopleCount v) => e.ChangePeopleCount(v);
+    protected override Result ApplyToEvent(Event e, PeopleCount v) => e.ChangePeopleCount(v);
 }

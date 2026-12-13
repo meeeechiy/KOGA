@@ -4,7 +4,7 @@ using Domain.helpers;
 
 namespace Domain.ValueObjects;
 
-public class EventDate
+public record EventDate
 {
     public DateOnly Value { get; }
 

@@ -1,4 +1,4 @@
-using Application;
+using Application.Metrics;
 using Application.Repositories;
 using Application.Services;
 using Application.Sessions;
@@ -6,7 +6,6 @@ using Application.Wizard;
 using Domain.Entities;
 using Infrastructure;
 using Microsoft.Extensions.Logging;
-
 
 namespace UI;
 
@@ -45,7 +44,7 @@ public sealed class ScreenHelper(IBotPort bot)
         var text = EventFormatter.CardText(e, extra);
         if (!cb.MessageHasPhoto && !hasNewPhoto)
         {
-            await bot.EditTextAsync(cb.ChatId, cb.MessageId, EventFormatter.CardText(e, extra), kb, ct);
+            await bot.EditTextAsync(cb.ChatId, cb.MessageId, text, kb, ct);
             return;
         }
 
@@ -320,6 +319,7 @@ public sealed class WizardHandler : ICallbackHandler
 public sealed class DiscoveryHandler(
     FeedService feed,
     FavoritesService favorites,
+    MetricsService metrics,
     IBotPort bot,
     ScreenHelper screen) : ICallbackHandler
 {
@@ -390,6 +390,7 @@ public sealed class DiscoveryHandler(
                 return;
             }
 
+            await metrics.TrackJoinClickAsync(cb.UserId, ev.Id, "feed", ct);
             await RenderJoinAsync(cb, ev, false, ct);
             return;
         }
@@ -404,6 +405,7 @@ public sealed class DiscoveryHandler(
                 return;
             }
 
+            await metrics.TrackJoinClickAsync(cb.UserId, res.Value.Id, "favorites", ct);
             await RenderJoinAsync(cb, res.Value, true, ct);
             return;
         }
@@ -491,16 +493,20 @@ public sealed class BotDispatcher
 {
     private readonly IReadOnlyList<ICallbackHandler> _callbacks;
     private readonly WizardHandler _wizard;
+    private readonly StatsHandler _stats;
+    private readonly MetricsService _metrics;
     private readonly IStateStore _states;
     private readonly IBotPort _bot;
     private readonly ILogger<BotDispatcher> _logger;
     private readonly IUserRepository _users;
 
-    public BotDispatcher(IEnumerable<ICallbackHandler> callbacks, WizardHandler wizard, IStateStore states,
-        IBotPort bot, ILogger<BotDispatcher> logger, IUserRepository users)
+    public BotDispatcher(IEnumerable<ICallbackHandler> callbacks, WizardHandler wizard, StatsHandler stats,
+        MetricsService metrics, IStateStore states, IBotPort bot, ILogger<BotDispatcher> logger, IUserRepository users)
     {
         _callbacks = callbacks.ToList();
         _wizard = wizard;
+        _stats = stats;
+        _metrics = metrics;
         _states = states;
         _bot = bot;
         _logger = logger;
@@ -514,6 +520,9 @@ public sealed class BotDispatcher
             if (update.Callback is { } cb)
             {
                 await _users.UpsertAsync(cb.UserId, cb.ChatId, ct);
+                if (!_stats.CanHandle(cb.Data))
+                    await _metrics.TrackActivityAsync(cb.UserId, ct);
+
                 var handler = _callbacks.FirstOrDefault(h => h.CanHandle(cb.Data));
                 if (handler is not null) await handler.HandleAsync(cb, ct);
                 else await _bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
@@ -523,6 +532,10 @@ public sealed class BotDispatcher
             if (update.Message is { } msg)
             {
                 await _users.UpsertAsync(msg.UserId, msg.ChatId, ct);
+                if (await _stats.TryHandleCommandAsync(msg, ct))
+                    return;
+
+                await _metrics.TrackActivityAsync(msg.UserId, ct);
                 if (msg.Text is "/start" or "/menu")
                 {
                     _states.ClearAll(msg.UserId);

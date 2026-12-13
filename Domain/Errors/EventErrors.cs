@@ -23,9 +23,9 @@ public static class EventErrors
     public static readonly Error InvalidGroupLink =
         new Error("Group", "Нужна ссылка вида https://t.me/...", ErrorType.Validation);
 
-    public static readonly Error NotFound = new Error("Event", "Мероприятие не найдено", ErrorType.NotFound);
+    public static readonly Error NotFound = new Error("Event.NotFound", "Мероприятие не найдено", ErrorType.NotFound);
 
-    public static readonly Error NotOwner = new Error("Event", "Нет доступа", ErrorType.Unauthorized);
+    public static readonly Error NotOwner = new Error("Event.NotOwner", "Нет доступа", ErrorType.Unauthorized);
 
     public static readonly Error InvalidOwnerId =
         new Error("Owner", "Неккоректный номер пользователя", ErrorType.Validation);

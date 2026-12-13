@@ -16,5 +16,5 @@ public sealed class DescriptionStep : WizardStep<EventDescription>
             ? EventDescription.Create(text)
             : Result<EventDescription>.Fail(EventErrors.InvalidDescription);
     protected override void ApplyToDraft(WizardDraft d, EventDescription v) => d.SetDescription(v);
-    protected override void ApplyToEvent(Event e, EventDescription v) => e.ChangeDescription(v);
+    protected override Result ApplyToEvent(Event e, EventDescription v) => e.ChangeDescription(v);
 }

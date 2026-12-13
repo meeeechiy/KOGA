@@ -1,11 +1,10 @@
 using System.Net;
-using Application;
 using Application.Repositories;
 using Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Telegram.Bot.Exceptions;
+using Microsoft.Extensions.Options;
 
 namespace Infrastructure;
 
@@ -14,54 +13,41 @@ public interface IDatabaseInitializer
     Task InitializeAsync(CancellationToken ct = default);
 }
 
-public class DailyNotificationService(
-    IServiceScopeFactory scopes,
-    IDatabaseInitializer db,
-    IBotPort bot,
-    ILogger<DailyNotificationService> logger) : BackgroundService
+public class NotificationOptions
 {
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        await db.InitializeAsync(ct);
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
-        while (await timer.WaitForNextTickAsync(ct))
-        {
-            if (DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3)).Hour < 17)
-                continue;
-            try
-            {
-                await SendBatchAsync(ct);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Ошибка рассылки уведомлений");
-            }
-        }
-    }
+    public int SendHour { get; set; } = 17;
+    public int SendMinute { get; set; } = 0;
+    public int UtcOffsetHours { get; set; } = 3;
+}
 
-    private async Task SendBatchAsync(CancellationToken ct)
+public sealed class DailyNotificationSender(
+    IUserRepository users,
+    IEventRepository events,
+    IBotPort bot,
+    IOptions<NotificationOptions> options,
+    ILogger<DailyNotificationSender> logger)
+{
+    private readonly NotificationOptions _opts = options.Value;
+
+    public async Task SendBatchAsync(DateOnly? date = null, CancellationToken ct = default)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-        var events = scope.ServiceProvider.GetRequiredService<IEventRepository>();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var today = date ?? DateOnly.FromDateTime(
+            DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(_opts.UtcOffsetHours)).DateTime);
         var kb = BotKeyboard.Of(
             [BotButton.Cb("🔎 Посмотреть в поиске", "find")],
             [BotButton.Cb("🔕 Отключить уведомления", "notify:off")]);
+
         foreach (var user in await users.GetDueForNotificationAsync(today, ct))
         {
             var unseen = await events.GetUnseenAsync(user.UserId, 3, ct);
             if (unseen.Count == 0) continue;
+
             try
             {
                 await bot.SendTextAsync(user.ChatId, BuildHtml(unseen), kb, ct);
                 await users.MarkNotifiedAsync(user.UserId, today, ct);
             }
-            catch (ApiRequestException ex) when (ex.ErrorCode == 403)
+            catch (BotBlockedByUserException)
             {
                 await users.SetNotificationsAsync(user.UserId, false, ct);
             }
@@ -79,4 +65,43 @@ public class DailyNotificationService(
             $"{i + 1}. {WebUtility.HtmlEncode(ev.Category.Emoji)} " +
             $"<b>{WebUtility.HtmlEncode(ev.Title.Value)}</b> — " +
             $"{WebUtility.HtmlEncode(ev.Category.Name)}"));
+}
+
+public class DailyNotificationService(
+    IServiceScopeFactory scopes,
+    IDatabaseInitializer db,
+    IOptions<NotificationOptions> options,
+    ILogger<DailyNotificationService> logger) : BackgroundService
+{
+    private readonly NotificationOptions _opts = options.Value;
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        await db.InitializeAsync(ct);
+        var offset = TimeSpan.FromHours(_opts.UtcOffsetHours);
+        var targetTime = new TimeOnly(_opts.SendHour, _opts.SendMinute);
+
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        while (await timer.WaitForNextTickAsync(ct))
+        {
+            var localNow = DateTimeOffset.UtcNow.ToOffset(offset);
+            if (TimeOnly.FromDateTime(localNow.DateTime) < targetTime)
+                continue;
+
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var sender = scope.ServiceProvider.GetRequiredService<DailyNotificationSender>();
+                await sender.SendBatchAsync(DateOnly.FromDateTime(localNow.DateTime), ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Ошибка рассылки уведомлений");
+            }
+        }
+    }
 }

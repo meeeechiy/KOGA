@@ -12,12 +12,12 @@ public abstract class WizardStep<T> : IWizardStep
 
     public abstract Result<T> Parse(WizardInput input);
     protected abstract void ApplyToDraft(WizardDraft draft, T value);
-    protected abstract void ApplyToEvent(Event ev, T value);
+    protected abstract Result ApplyToEvent(Event ev, T value);
 
     public Result ApplyToDraft(WizardDraft draft, WizardInput input)
     {
         var parsed = Parse(input);
-        if (parsed.IsFailure) return Result.Fail(parsed.Error);
+        if (parsed.IsFailure) return Result.Fail(parsed.Error!);
         ApplyToDraft(draft, parsed.Value);
         return Result.Ok();
     }
@@ -25,8 +25,7 @@ public abstract class WizardStep<T> : IWizardStep
     public Result ApplyToEvent(Event ev, WizardInput input)
     {
         var parsed = Parse(input);
-        if (parsed.IsFailure) return Result.Fail(parsed.Error);
-        ApplyToEvent(ev, parsed.Value);
-        return Result.Ok();
+        if (parsed.IsFailure) return Result.Fail(parsed.Error!);
+        return ApplyToEvent(ev, parsed.Value);
     }
 }

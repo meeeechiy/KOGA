@@ -4,7 +4,7 @@ using Domain.helpers;
 
 namespace Domain.ValueObjects;
 
-public class GroupLink
+public record GroupLink
 {
     public string Value { get; }
 

@@ -1,3 +1,4 @@
+using Application.Metrics;
 using Application.Repositories;
 using Application.Sessions;
 using Domain.Errors;
@@ -12,8 +13,13 @@ public sealed class WizardEngine
     private readonly IReadOnlyDictionary<WizardStepKey, IWizardStep> _nextByKey;
     private readonly IStateStore _states;
     private readonly IEventRepository _events;
+    private readonly IMetricsTracker _metrics;
 
-    public WizardEngine(IEnumerable<IWizardStep> steps, IStateStore states, IEventRepository events)
+    public WizardEngine(
+        IEnumerable<IWizardStep> steps,
+        IStateStore states,
+        IEventRepository events,
+        IMetricsTracker? metrics = null)
     {
         _ordered = steps.OrderBy(s => s.Order).ToList();
         if (_ordered.Count == 0)
@@ -24,6 +30,7 @@ public sealed class WizardEngine
             .ToDictionary(i => _ordered[i].Key, i => _ordered[i + 1]);
         _states = states;
         _events = events;
+        _metrics = metrics ?? NullMetricsTracker.Instance;
     }
 
     public IReadOnlyList<IWizardStep> OrderedSteps => _ordered;
@@ -124,8 +131,9 @@ public sealed class WizardEngine
         if (created.IsFailure)
             return new WizardOutcome.ValidationFailed(created.Error!);
 
-        await _events.AddAsync(created.Value, ct);
+        var eventId = await _events.AddAsync(created.Value, ct);
         session.ClearWizard();
+        await _metrics.TrackAsync(userId, MetricEventType.EventCreated, eventId, ct: ct);
         return new WizardOutcome.Created();
     }
 }

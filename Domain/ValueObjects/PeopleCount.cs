@@ -3,7 +3,7 @@ using Domain.helpers;
 
 namespace Domain.ValueObjects;
 
-public class PeopleCount
+public record PeopleCount
 {
     public int Value { get; }
     public const int MinValue = 2;

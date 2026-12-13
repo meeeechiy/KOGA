@@ -19,5 +19,9 @@ public sealed class PhotoStep : WizardStep<string?>
         };
 
     protected override void ApplyToDraft(WizardDraft d, string? v) => d.SetPhoto(v);
-    protected override void ApplyToEvent(Event e, string? v) => e.ChangePhotoFileId(v);
+    protected override Result ApplyToEvent(Event e, string? v)
+    {
+        e.ChangePhotoFileId(v);
+        return Result.Ok();
+    }
 }

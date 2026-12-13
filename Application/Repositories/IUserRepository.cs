@@ -1,4 +1,4 @@
-using Application.Users;
+using Domain.Entities;
 
 namespace Application.Repositories;
 

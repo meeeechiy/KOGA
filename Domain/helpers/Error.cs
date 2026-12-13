@@ -14,7 +14,6 @@ public sealed class Error
         {
             throw new ArgumentOutOfRangeException(nameof(type));
         }
-
         Code = code;
         Message = message;
         Type = type;
@@ -29,7 +28,4 @@ public sealed class Error
     {
         return new Error(code, message, ErrorType.NotFound);
     }
-
-    public static Error Unauthorized(string code, string message) =>
-        new(code, message, ErrorType.Unauthorized);
 }

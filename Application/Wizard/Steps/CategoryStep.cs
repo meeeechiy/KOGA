@@ -16,5 +16,5 @@ public sealed class CategoryStep : WizardStep<Category>
             : Result<Category>.Fail(WizardErrors.CategoryRequired);
 
     protected override void ApplyToDraft(WizardDraft d, Category v) => d.SetCategory(v);
-    protected override void ApplyToEvent(Event e, Category v) => e.ChangeCategory(v);
+    protected override Result ApplyToEvent(Event e, Category v) => e.ChangeCategory(v);
 }

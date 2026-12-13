@@ -15,5 +15,5 @@ public sealed class TitleStep : WizardStep<EventTitle>
             ? EventTitle.Create(text)
             : Result<EventTitle>.Fail(EventErrors.InvalidTitle);
     protected override void ApplyToDraft(WizardDraft d, EventTitle v) => d.SetTitle(v);
-    protected override void ApplyToEvent(Event e, EventTitle v) => e.ChangeTitle(v);
+    protected override Result ApplyToEvent(Event e, EventTitle v) => e.ChangeTitle(v);
 }
