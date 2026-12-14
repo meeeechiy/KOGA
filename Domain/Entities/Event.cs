@@ -74,6 +74,7 @@ public class Event
         return Result<Event>.Ok(new Event(id, ownerId, title, description, category, peopleCount, eventDate, groupLink,
             photoFileId));
     }
+    //TODO: надо переписать тесты в аппе и удалить рестор
 
     private static Result ValidateParams(long ownerId, EventTitle? title, EventDescription? description,
         Category? category, PeopleCount? peopleCount, GroupLink? groupLink)
