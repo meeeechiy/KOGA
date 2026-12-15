@@ -42,14 +42,14 @@ builder.Services.Configure<AdminOptions>(o =>
 // Infrastructure
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
-builder.Services.AddDbContext<KogaDbContext>(options => { options.UseNpgsql(connectionString); });
+builder.Services.AddDbContextFactory<KogaDbContext>(options => { options.UseNpgsql(connectionString); });
 builder.Services.AddSingleton<IDatabaseInitializer, PostgresDatabaseInitializer>();
 builder.Services.AddSingleton<IStateStore, InMemoryStateStore>();
-builder.Services.AddScoped<IEventRepository, EventRepository>();
-builder.Services.AddScoped<IInteractionRepository, InteractionRepository>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<IMetricsTracker, EfMetricsTracker>();
-builder.Services.AddScoped<IMetricsReader, EfMetricsReader>();
+builder.Services.AddSingleton<IEventRepository, EventRepository>();
+builder.Services.AddSingleton<IInteractionRepository, InteractionRepository>();
+builder.Services.AddSingleton<IUserRepository, UserRepository>();
+builder.Services.AddSingleton<IMetricsTracker, EfMetricsTracker>();
+builder.Services.AddSingleton<IMetricsReader, EfMetricsReader>();
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {
     var opts = sp.GetRequiredService<IOptions<BotOptions>>().Value;
@@ -72,15 +72,15 @@ builder.Services.AddSingleton<ITelegramBotClient>(sp =>
     return new TelegramBotClient(opts.Token, new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) });
 });
 builder.Services.AddSingleton<IBotPort, TelegramBotPort>();
-builder.Services.AddScoped<DailyNotificationSender>();
+builder.Services.AddSingleton<DailyNotificationSender>();
 builder.Services.AddHostedService<TelegramBotHostedService>();
 builder.Services.AddHostedService<DailyNotificationService>();
 
 // Application
-builder.Services.AddScoped<EventService>();
-builder.Services.AddScoped<FeedService>();
-builder.Services.AddScoped<FavoritesService>();
-builder.Services.AddScoped<MetricsService>();
+builder.Services.AddSingleton<EventService>();
+builder.Services.AddSingleton<FeedService>();
+builder.Services.AddSingleton<FavoritesService>();
+builder.Services.AddSingleton<MetricsService>();
 builder.Services.AddSingleton<IWizardStep, TitleStep>();
 builder.Services.AddSingleton<IWizardStep, CategoryStep>();
 builder.Services.AddSingleton<IWizardStep, DateStep>();
@@ -88,18 +88,18 @@ builder.Services.AddSingleton<IWizardStep, PhotoStep>();
 builder.Services.AddSingleton<IWizardStep, DescriptionStep>();
 builder.Services.AddSingleton<IWizardStep, PeopleStep>();
 builder.Services.AddSingleton<IWizardStep, GroupStep>();
-builder.Services.AddScoped<WizardEngine>();
+builder.Services.AddSingleton<WizardEngine>();
 
 // Presentation
-builder.Services.AddScoped<ScreenHelper>();
-builder.Services.AddScoped<ICallbackHandler, MenuHandler>();
-builder.Services.AddScoped<ICallbackHandler, MyEventsHandler>();
-builder.Services.AddScoped<WizardHandler>();
-builder.Services.AddScoped<ICallbackHandler>(sp => sp.GetRequiredService<WizardHandler>());
-builder.Services.AddScoped<ICallbackHandler, DiscoveryHandler>();
-builder.Services.AddScoped<StatsHandler>();
-builder.Services.AddScoped<ICallbackHandler>(sp => sp.GetRequiredService<StatsHandler>());
-builder.Services.AddScoped<BotDispatcher>();
+builder.Services.AddSingleton<ScreenHelper>();
+builder.Services.AddSingleton<ICallbackHandler, MenuHandler>();
+builder.Services.AddSingleton<ICallbackHandler, MyEventsHandler>();
+builder.Services.AddSingleton<WizardHandler>();
+builder.Services.AddSingleton<ICallbackHandler>(sp => sp.GetRequiredService<WizardHandler>());
+builder.Services.AddSingleton<ICallbackHandler, DiscoveryHandler>();
+builder.Services.AddSingleton<StatsHandler>();
+builder.Services.AddSingleton<ICallbackHandler>(sp => sp.GetRequiredService<StatsHandler>());
+builder.Services.AddSingleton<BotDispatcher>();
 
 await builder.Build().RunAsync();
 return 0;

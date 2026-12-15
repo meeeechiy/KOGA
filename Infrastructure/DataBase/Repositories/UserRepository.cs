@@ -6,16 +6,17 @@ namespace Infrastructure.Repositories;
 
 public class UserRepository : IUserRepository
 {
-    private readonly KogaDbContext _db;
+    private readonly IDbContextFactory<KogaDbContext> _dbFactory;
 
-    public UserRepository(KogaDbContext db)
+    public UserRepository(IDbContextFactory<KogaDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
 
     public async Task UpsertAsync(long userId, long chatId, CancellationToken ct = default)
     {
-        var user = await _db.Users.FindAsync([userId], ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FindAsync([userId], ct);
         if (user is null)
         {
             var result = BotUser.Create(userId, chatId, true);
@@ -24,7 +25,7 @@ public class UserRepository : IUserRepository
                 throw new InvalidOperationException(result.Error!.Message);
             }
 
-            _db.Users.Add(result.Value);
+            db.Users.Add(result.Value);
         }
         else
         {
@@ -35,12 +36,13 @@ public class UserRepository : IUserRepository
             }
         }
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task SetNotificationsAsync(long userId, bool enabled, CancellationToken ct = default)
     {
-        var user = await _db.Users.FindAsync([userId], ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FindAsync([userId], ct);
         if (user is null)
         {
             return;
@@ -55,13 +57,14 @@ public class UserRepository : IUserRepository
             user.DisableNotifications();
         }
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<IReadOnlyList<BotUser>> GetDueForNotificationAsync(DateOnly moscowToday,
         CancellationToken ct = default)
     {
-        return await _db.Users
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Users
             .AsNoTracking()
             .Where(u => u.NotifyEnabled)
             .Where(u => u.LastNotifiedDate == null || u.LastNotifiedDate < moscowToday)
@@ -70,19 +73,21 @@ public class UserRepository : IUserRepository
 
     public async Task MarkNotifiedAsync(long userId, DateOnly moscowToday, CancellationToken ct = default)
     {
-        var user = await _db.Users.FindAsync([userId], ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FindAsync([userId], ct);
         if (user is null)
         {
             return;
         }
 
         user.MarkNotified(moscowToday);
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<bool> IsNotificationsEnabledAsync(long userId, CancellationToken ct = default)
     {
-        var user = await _db.Users.FindAsync([userId], ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FindAsync([userId], ct);
         return user?.NotifyEnabled ?? true;
     }
 }

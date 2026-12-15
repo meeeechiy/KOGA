@@ -17,9 +17,9 @@ public sealed class MetricsRepositoryTests
         await test.InitializeAsync();
 
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
-        var tracker = new EfMetricsTracker(test.Db, clock, NullLogger<EfMetricsTracker>.Instance);
-        var reader = new EfMetricsReader(test.Db, clock);
-        var eventRepo = new EventRepository(test.Db);
+        var tracker = new EfMetricsTracker(test, clock, NullLogger<EfMetricsTracker>.Instance);
+        var reader = new EfMetricsReader(test, clock);
+        var eventRepo = new EventRepository(test);
 
         // 15 days ago (outside 7d, inside 30d & all-time)
         clock.UtcNow = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
@@ -85,8 +85,8 @@ public sealed class MetricsRepositoryTests
         await test.InitializeAsync();
 
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
-        var tracker = new EfMetricsTracker(test.Db, clock, NullLogger<EfMetricsTracker>.Instance);
-        var reader = new EfMetricsReader(test.Db, clock);
+        var tracker = new EfMetricsTracker(test, clock, NullLogger<EfMetricsTracker>.Instance);
+        var reader = new EfMetricsReader(test, clock);
 
         // User 10: 20:30 UTC (23:30 MSK Dec 12) and 21:30 UTC (00:30 MSK Dec 13) -> 2 different Moscow days!
         clock.UtcNow = new DateTimeOffset(2026, 12, 12, 20, 30, 0, TimeSpan.Zero);
@@ -119,7 +119,7 @@ public sealed class MetricsRepositoryTests
         await test.Db.Database.ExecuteSqlRawAsync("DROP TABLE analytics_events;");
 
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
-        var tracker = new EfMetricsTracker(test.Db, clock, NullLogger<EfMetricsTracker>.Instance);
+        var tracker = new EfMetricsTracker(test, clock, NullLogger<EfMetricsTracker>.Instance);
 
         Assert.DoesNotThrowAsync(async () => await tracker.TrackAsync(10L, MetricEventType.Activity));
         Assert.That(test.Db.ChangeTracker.Entries(), Is.Empty);

@@ -1,7 +1,6 @@
 using System.Net;
 using Application.Repositories;
 using Domain.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -68,7 +67,7 @@ public sealed class DailyNotificationSender(
 }
 
 public class DailyNotificationService(
-    IServiceScopeFactory scopes,
+    DailyNotificationSender sender,
     IDatabaseInitializer db,
     IOptions<NotificationOptions> options,
     ILogger<DailyNotificationService> logger) : BackgroundService
@@ -90,8 +89,6 @@ public class DailyNotificationService(
 
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                var sender = scope.ServiceProvider.GetRequiredService<DailyNotificationSender>();
                 await sender.SendBatchAsync(DateOnly.FromDateTime(localNow.DateTime), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

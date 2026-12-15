@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Repositories;
 
 public sealed class EfMetricsTracker(
-    KogaDbContext db,
+    IDbContextFactory<KogaDbContext> dbFactory,
     TimeProvider timeProvider,
     ILogger<EfMetricsTracker> logger) : IMetricsTracker
 {
@@ -26,17 +26,16 @@ public sealed class EfMetricsTracker(
 
         try
         {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
             db.AnalyticsEvents.Add(entry);
             await db.SaveChangesAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            db.Entry(entry).State = EntityState.Detached;
             throw;
         }
         catch (Exception ex)
         {
-            db.Entry(entry).State = EntityState.Detached;
             logger.LogWarning(ex, "Не удалось записать метрику {EventType} для пользователя {UserId}", eventType, userId);
         }
     }

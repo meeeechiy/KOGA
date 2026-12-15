@@ -38,7 +38,7 @@ public sealed class RepositoryTests
     public async Task Add_ThenGetById_RestoresEventWithLink()
     {
         await using var test = await OpenDatabaseAsync();
-        var repo = new EventRepository(test.Db);
+        var repo = new EventRepository(test);
 
         var id = await repo.AddAsync(MakeEvent());
         test.Db.ChangeTracker.Clear();
@@ -58,7 +58,7 @@ public sealed class RepositoryTests
     public async Task GetByOwner_ReturnsOnlyOwnEvents()
     {
         await using var test = await OpenDatabaseAsync();
-        var repo = new EventRepository(test.Db);
+        var repo = new EventRepository(test);
         await repo.AddAsync(MakeEvent(ownerId: 10));
         await repo.AddAsync(MakeEvent(ownerId: 20));
 
@@ -72,7 +72,7 @@ public sealed class RepositoryTests
     public async Task Update_PersistsChangedTitle()
     {
         await using var test = await OpenDatabaseAsync();
-        var repo = new EventRepository(test.Db);
+        var repo = new EventRepository(test);
         var id = await repo.AddAsync(MakeEvent());
         var ev = (await repo.GetByIdAsync(id))!;
         ev.ChangeTitle(EventTitle.Create("Новое название").Value);
@@ -87,7 +87,7 @@ public sealed class RepositoryTests
     public async Task Delete_RemovesEvent()
     {
         await using var test = await OpenDatabaseAsync();
-        var repo = new EventRepository(test.Db);
+        var repo = new EventRepository(test);
         var id = await repo.AddAsync(MakeEvent());
 
         await repo.DeleteAsync(id);
@@ -100,8 +100,8 @@ public sealed class RepositoryTests
     public async Task Feed_FiltersOwnerCategorySkippedAndFavoritedEvents()
     {
         await using var test = await OpenDatabaseAsync();
-        var events = new EventRepository(test.Db);
-        var interactions = new InteractionRepository(test.Db);
+        var events = new EventRepository(test);
+        var interactions = new InteractionRepository(test);
         var visible = await events.AddAsync(MakeEvent(10, "Подходит", "Спорт"));
         var skipped = await events.AddAsync(MakeEvent(11, "Пропущено", "Спорт"));
         var favorited = await events.AddAsync(MakeEvent(13, "В избранном", "Спорт"));
@@ -120,8 +120,8 @@ public sealed class RepositoryTests
     public async Task Favorite_IsIdempotentAndCanBeRead()
     {
         await using var test = await OpenDatabaseAsync();
-        var events = new EventRepository(test.Db);
-        var interactions = new InteractionRepository(test.Db);
+        var events = new EventRepository(test);
+        var interactions = new InteractionRepository(test);
         var id = await events.AddAsync(MakeEvent());
 
         await interactions.MarkFavoriteAsync(42, id);
@@ -143,8 +143,8 @@ public sealed class RepositoryTests
     public async Task RemoveFavoriteAndSkip_RemovesFavoriteAndRemoveSkipRestoresVisibility()
     {
         await using var test = await OpenDatabaseAsync();
-        var events = new EventRepository(test.Db);
-        var interactions = new InteractionRepository(test.Db);
+        var events = new EventRepository(test);
+        var interactions = new InteractionRepository(test);
         var id = await events.AddAsync(MakeEvent());
         await interactions.MarkFavoriteAsync(42, id);
 
@@ -164,8 +164,8 @@ public sealed class RepositoryTests
     public async Task DeletingEvent_CascadesToFavoritesAndSkips()
     {
         await using var test = await OpenDatabaseAsync();
-        var events = new EventRepository(test.Db);
-        var interactions = new InteractionRepository(test.Db);
+        var events = new EventRepository(test);
+        var interactions = new InteractionRepository(test);
         var id = await events.AddAsync(MakeEvent());
         await interactions.MarkFavoriteAsync(42, id);
         await interactions.MarkSkipAsync(43, id);
@@ -183,7 +183,7 @@ public sealed class RepositoryTests
     public async Task User_UpsertAndNotifications_Persist()
     {
         await using var test = await OpenDatabaseAsync();
-        var users = new UserRepository(test.Db);
+        var users = new UserRepository(test);
         var today = new DateOnly(2026, 12, 13);
 
         await users.UpsertAsync(123, 456);
@@ -213,20 +213,23 @@ public sealed class RepositoryTests
     }
 }
 
-internal sealed class TestDatabase : IAsyncDisposable
+internal sealed class TestDatabase : IDbContextFactory<KogaDbContext>, IAsyncDisposable
 {
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private DbContextOptions<KogaDbContext> _options = null!;
     public KogaDbContext Db { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
         await _connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<KogaDbContext>()
+        _options = new DbContextOptionsBuilder<KogaDbContext>()
             .UseSqlite(_connection)
             .Options;
-        Db = new KogaDbContext(options);
+        Db = new KogaDbContext(_options);
         await Db.Database.EnsureCreatedAsync();
     }
+
+    public KogaDbContext CreateDbContext() => new(_options);
 
     public async ValueTask DisposeAsync()
     {

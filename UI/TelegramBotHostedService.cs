@@ -1,5 +1,4 @@
 using Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Telegram.Bot;
@@ -10,7 +9,7 @@ using Telegram.Bot.Types;
 namespace UI;
 public class TelegramBotHostedService(
     ITelegramBotClient client,
-    IServiceScopeFactory scopes,
+    BotDispatcher dispatcher,
     IDatabaseInitializer db,
     ILogger<TelegramBotHostedService> logger) : BackgroundService
 {
@@ -35,12 +34,10 @@ public class TelegramBotHostedService(
             new ReceiverOptions(), ct);
     }
 
-    private async Task OnUpdateAsync(ITelegramBotClient _, Update update, CancellationToken ct)
+    private Task OnUpdateAsync(ITelegramBotClient _, Update update, CancellationToken ct)
     {
-        if (MapUpdate(update) is not { } mapped) return;
-
-        await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<BotDispatcher>().DispatchAsync(mapped, ct);
+        if (MapUpdate(update) is not { } mapped) return Task.CompletedTask;
+        return dispatcher.DispatchAsync(mapped, ct);
     }
 
     private static IncomingUpdate? MapUpdate(Update update) => update switch

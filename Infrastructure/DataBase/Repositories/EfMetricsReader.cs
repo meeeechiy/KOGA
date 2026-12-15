@@ -4,13 +4,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Infrastructure.Repositories;
 
 public sealed class EfMetricsReader(
-    KogaDbContext db,
+    IDbContextFactory<KogaDbContext> dbFactory,
     TimeProvider timeProvider) : IMetricsReader
 {
     private static readonly TimeSpan MoscowOffset = TimeSpan.FromHours(3);
 
     public async Task<MetricsSummary> GetSummaryAsync(MetricsPeriod period, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         DateTime? periodFromUtc = period switch
