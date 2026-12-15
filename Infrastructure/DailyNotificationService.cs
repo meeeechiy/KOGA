@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Application.Repositories;
 using Domain.Entities;
@@ -17,6 +18,59 @@ public class NotificationOptions
     public int SendHour { get; set; } = 17;
     public int SendMinute { get; set; } = 0;
     public int UtcOffsetHours { get; set; } = 3;
+
+    public static bool TryParseFromStrings(
+        string? sendHourRaw,
+        string? sendMinuteRaw,
+        string? utcOffsetHoursRaw,
+        out NotificationOptions options,
+        out string? error)
+    {
+        if (!TryParseRange(sendHourRaw, 17, 0, 23, "NOTIFY_HOUR", out var sendHour, out error) ||
+            !TryParseRange(sendMinuteRaw, 0, 0, 59, "NOTIFY_MINUTE", out var sendMinute, out error) ||
+            !TryParseRange(utcOffsetHoursRaw, 3, -12, 14, "NOTIFY_UTC_OFFSET", out var utcOffsetHours, out error))
+        {
+            options = new NotificationOptions();
+            return false;
+        }
+
+        options = new NotificationOptions
+        {
+            SendHour = sendHour,
+            SendMinute = sendMinute,
+            UtcOffsetHours = utcOffsetHours
+        };
+        error = null;
+        return true;
+    }
+
+    private static bool TryParseRange(
+        string? raw,
+        int defaultValue,
+        int min,
+        int max,
+        string envName,
+        out int value,
+        out string? error)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            value = defaultValue;
+            error = null;
+            return true;
+        }
+
+        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) ||
+            value < min ||
+            value > max)
+        {
+            error = $"Некорректное значение {envName}='{raw}'. Ожидается целое число от {min} до {max}.";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
 }
 
 public sealed class DailyNotificationSender(

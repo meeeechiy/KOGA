@@ -8,13 +8,15 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure", "Infrastru
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UI", "UI\UI.csproj", "{F88F514B-1353-4815-98A0-FD78472833DE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application.Tests", "Application.Tests\Application.Tests.csproj", "{E09D9B90-1233-48F6-A061-65096FAB43D7}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application.Tests", "Tests\Application.Tests\Application.Tests.csproj", "{E09D9B90-1233-48F6-A061-65096FAB43D7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure.Tests", "Infrastructure.Tests\Infrastructure.Tests.csproj", "{DE1FB3FA-F68E-4799-AAB5-41CD51BF8411}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure.Tests", "Tests\Infrastructure.Tests\Infrastructure.Tests.csproj", "{DE1FB3FA-F68E-4799-AAB5-41CD51BF8411}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DomainTests", "DomainTests\DomainTests.csproj", "{8132B226-740D-4794-BD75-5AB09DFCB966}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DomainTests", "Tests\DomainTests\DomainTests.csproj", "{8132B226-740D-4794-BD75-5AB09DFCB966}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UI.Tests", "UI.Tests\UI.Tests.csproj", "{DF10E1AE-401D-4B06-9BBE-80247C5DD65D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UI.Tests", "Tests\UI.Tests\UI.Tests.csproj", "{DF10E1AE-401D-4B06-9BBE-80247C5DD65D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{7B5C2E14-9D4A-4B8F-A123-6E8F0C4D2A91}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -125,5 +127,11 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E09D9B90-1233-48F6-A061-65096FAB43D7} = {7B5C2E14-9D4A-4B8F-A123-6E8F0C4D2A91}
+		{DE1FB3FA-F68E-4799-AAB5-41CD51BF8411} = {7B5C2E14-9D4A-4B8F-A123-6E8F0C4D2A91}
+		{8132B226-740D-4794-BD75-5AB09DFCB966} = {7B5C2E14-9D4A-4B8F-A123-6E8F0C4D2A91}
+		{DF10E1AE-401D-4B06-9BBE-80247C5DD65D} = {7B5C2E14-9D4A-4B8F-A123-6E8F0C4D2A91}
 	EndGlobalSection
 EndGlobal

@@ -23,19 +23,19 @@ public static class EventErrors
     public static readonly Error InvalidGroupLink =
         new Error("Group", "Нужна ссылка вида https://t.me/...", ErrorType.Validation);
 
-    public static readonly Error NotFound = new Error("Event.NotFound", "Мероприятие не найдено", ErrorType.NotFound);
+    public static readonly Error NotFound = new Error("NotFound", "Мероприятие не найдено", ErrorType.NotFound);
 
-    public static readonly Error NotOwner = new Error("Event.NotOwner", "Нет доступа", ErrorType.Unauthorized);
+    public static readonly Error NotOwner = new Error("NotOwner", "Нет доступа", ErrorType.Unauthorized);
 
     public static readonly Error InvalidOwnerId =
         new Error("Owner", "Неккоректный номер пользователя", ErrorType.Validation);
 
-    public static readonly Error GroupLinkRequired = new Error("Event.GroupLink.Required",
+    public static readonly Error GroupLinkRequired = new Error("GroupLink.Required",
         "Необходимо указать ссылку на группу", ErrorType.Validation);
 
-    public static readonly Error DateInPast = new Error("Event.Date.Past", "Дата мероприятия не может быть в прошлом",
+    public static readonly Error DateInPast = new Error("Date.Past", "Дата мероприятия не может быть в прошлом",
         ErrorType.Validation);
 
-    public static readonly Error InvalidId = new Error("Event.Id", "Некорректный id мероприятия", ErrorType.Validation);
-    public static readonly Error InvalidCategory = new Error("Event.Category", "Некорректная категория", ErrorType.Validation);
+    public static readonly Error InvalidId = new Error("Id", "Некорректный id мероприятия", ErrorType.Validation);
+    public static readonly Error InvalidCategory = new Error("Category", "Некорректная категория", ErrorType.Validation);
 }

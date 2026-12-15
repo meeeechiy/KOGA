@@ -158,4 +158,59 @@ public class DailyNotificationServiceTests
         A.CallTo(() => users.MarkNotifiedAsync(A<long>._, A<DateOnly>._, A<CancellationToken>._))
             .MustNotHaveHappened();
     }
+
+    [Test]
+    public void TryParseFromStrings_WhenEmptyOrNull_UsesDefaults()
+    {
+        var ok = NotificationOptions.TryParseFromStrings(null, "  ", "", out var options, out var error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(error, Is.Null);
+            Assert.That(options.SendHour, Is.EqualTo(17));
+            Assert.That(options.SendMinute, Is.EqualTo(0));
+            Assert.That(options.UtcOffsetHours, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public void TryParseFromStrings_WithValidValues_ParsesAndTrims()
+    {
+        var ok = NotificationOptions.TryParseFromStrings(" 9 ", "30", "-5", out var options, out var error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(error, Is.Null);
+            Assert.That(options.SendHour, Is.EqualTo(9));
+            Assert.That(options.SendMinute, Is.EqualTo(30));
+            Assert.That(options.UtcOffsetHours, Is.EqualTo(-5));
+        });
+    }
+
+    [TestCase("24", null, null)]
+    [TestCase("-1", null, null)]
+    [TestCase("abc", null, null)]
+    [TestCase(null, "60", null)]
+    [TestCase(null, null, "15")]
+    [TestCase(null, null, "-13")]
+    public void TryParseFromStrings_WithInvalidValues_ReturnsFalseWithError(
+        string? sendHourRaw,
+        string? sendMinuteRaw,
+        string? utcOffsetHoursRaw)
+    {
+        var ok = NotificationOptions.TryParseFromStrings(
+            sendHourRaw,
+            sendMinuteRaw,
+            utcOffsetHoursRaw,
+            out _,
+            out var error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.False);
+            Assert.That(error, Is.Not.Null.And.Not.Empty);
+        });
+    }
 }

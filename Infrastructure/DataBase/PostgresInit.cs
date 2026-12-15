@@ -8,7 +8,7 @@ public sealed class PostgresDatabaseInitializer : IDatabaseInitializer
 {
     private readonly NpgsqlDataSource _dataSource;
     private readonly SemaphoreSlim _initLock = new(1, 1);
-    private volatile bool _initialized;
+    private bool _initialized;
 
     public PostgresDatabaseInitializer(NpgsqlDataSource dataSource) => _dataSource = dataSource;
 

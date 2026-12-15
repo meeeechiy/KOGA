@@ -18,24 +18,44 @@ using UI.Handlers.Discovery;
 using UI.Handlers.MyEvents;
 using UI.Handlers.Wizard;
 
-var token = Environment.GetEnvironmentVariable("BOT_TOKEN");
+var builder = Host.CreateApplicationBuilder(args);
+var config = builder.Configuration;
+
+var token = config["BOT_TOKEN"];
 if (string.IsNullOrWhiteSpace(token))
 {
     Console.Error.WriteLine("Задай токен бота: set BOT_TOKEN=... (получить у @BotFather)");
     return 1;
 }
 
-var connectionString = Environment.GetEnvironmentVariable("DATABASE_URL");
+var connectionString = config["DATABASE_URL"];
 if (string.IsNullOrWhiteSpace(connectionString))
-    connectionString = "Host=localhost;Port=5432;Database=koga;Username=postgres;Password=Capslock";
+{
+    Console.Error.WriteLine("Задай строку подключения к БД: set DATABASE_URL=Host=...;Port=5432;Database=...;Username=...;Password=...");
+    return 1;
+}
 
-var adminIds = AdminOptions.ParseIds(Environment.GetEnvironmentVariable("ADMIN_IDS"));
+var adminIds = AdminOptions.ParseIds(config["ADMIN_IDS"]);
 
-var builder = Host.CreateApplicationBuilder(args);
+if (!NotificationOptions.TryParseFromStrings(
+        config["NOTIFY_HOUR"],
+        config["NOTIFY_MINUTE"],
+        config["NOTIFY_UTC_OFFSET"],
+        out var notificationOptions,
+        out var notificationError))
+{
+    Console.Error.WriteLine(notificationError);
+    return 1;
+}
 
 // Явное управление зависимостями по слоям
 builder.Services.Configure<BotOptions>(o => { o.Token = token; });
-builder.Services.Configure<NotificationOptions>(_ => { });
+builder.Services.Configure<NotificationOptions>(o =>
+{
+    o.SendHour = notificationOptions.SendHour;
+    o.SendMinute = notificationOptions.SendMinute;
+    o.UtcOffsetHours = notificationOptions.UtcOffsetHours;
+});
 builder.Services.Configure<AdminOptions>(o =>
 {
     foreach (var id in adminIds)
