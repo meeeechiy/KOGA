@@ -1,4 +1,4 @@
-﻿using System.Net.Sockets;
+using System.Net.Sockets;
 using Application.Metrics;
 using Application.Repositories;
 using Application.Services;
@@ -14,6 +14,9 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Telegram.Bot;
 using UI;
+using UI.Handlers.Discovery;
+using UI.Handlers.MyEvents;
+using UI.Handlers.Wizard;
 
 var token = Environment.GetEnvironmentVariable("BOT_TOKEN");
 if (string.IsNullOrWhiteSpace(token))
@@ -92,13 +95,23 @@ builder.Services.AddSingleton<WizardEngine>();
 
 // Presentation
 builder.Services.AddSingleton<ScreenHelper>();
-builder.Services.AddSingleton<ICallbackHandler, MenuHandler>();
-builder.Services.AddSingleton<ICallbackHandler, MyEventsHandler>();
-builder.Services.AddSingleton<WizardHandler>();
-builder.Services.AddSingleton<ICallbackHandler>(sp => sp.GetRequiredService<WizardHandler>());
-builder.Services.AddSingleton<ICallbackHandler, DiscoveryHandler>();
+builder.Services.AddSingleton<BotStateMachine>();
+builder.Services.AddSingleton<MyEventsView>();
+builder.Services.AddSingleton<WizardView>();
+builder.Services.AddSingleton<WizardMessageHandler>();
+builder.Services.AddSingleton<DiscoveryView>();
 builder.Services.AddSingleton<StatsHandler>();
 builder.Services.AddSingleton<ICallbackHandler>(sp => sp.GetRequiredService<StatsHandler>());
+
+var handlerTypes = typeof(ICallbackHandler).Assembly
+    .GetTypes()
+    .Where(t => t is { IsClass: true, IsAbstract: false }
+                && typeof(ICallbackHandler).IsAssignableFrom(t)
+                && t != typeof(StatsHandler));
+
+foreach (var type in handlerTypes)
+    builder.Services.AddSingleton(typeof(ICallbackHandler), type);
+
 builder.Services.AddSingleton<BotDispatcher>();
 
 await builder.Build().RunAsync();

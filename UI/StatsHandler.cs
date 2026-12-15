@@ -92,18 +92,19 @@ public sealed class StatsHandler(
 
     public bool CanHandle(string data) => data.StartsWith("stats:");
 
-    public async Task HandleAsync(IncomingCallback cb, CancellationToken ct = default)
+    public async Task<BotState?> HandleAsync(IncomingCallback cb, CancellationToken ct = default)
     {
         if (!_admins.IsAdmin(cb.UserId))
         {
             await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
-            return;
+            return null;
         }
 
         await bot.AnswerCallbackAsync(cb.CallbackId, ct: ct);
         var period = StatsFormatter.ParsePeriod(cb.Data["stats:".Length..]);
         var summary = await metrics.GetSummaryAsync(period, ct);
         await screen.ReplaceAsync(cb, StatsFormatter.Format(summary), StatsFormatter.Keyboard(period), ct);
+        return null;
     }
 
     public async Task<bool> TryHandleCommandAsync(IncomingMessage msg, CancellationToken ct = default)
