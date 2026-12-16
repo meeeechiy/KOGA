@@ -48,7 +48,6 @@ if (!NotificationOptions.TryParseFromStrings(
     return 1;
 }
 
-// Явное управление зависимостями по слоям
 builder.Services.Configure<BotOptions>(o => { o.Token = token; });
 builder.Services.Configure<NotificationOptions>(o =>
 {
